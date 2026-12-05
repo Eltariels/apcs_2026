@@ -28,6 +28,16 @@
 		{ "binding": "MEDIA", "bucket_name": "apcs-media" }
 	],
 
+	// Tâches automatiques (gratuites) — voir workers/app.js → scheduled().
+	// Heures en UTC.
+	"triggers": {
+		"crons": [
+			"*/5 * * * *", // publications programmées
+			"30 2 * * *", // nettoyage quotidien (sessions, corbeilles, vieux journaux)
+			"0 3 * * 1" // sauvegarde de la base chaque lundi
+		]
+	},
+
 	"vars": {
 		// Itérations PBKDF2 pour les mots de passe. Voir app/lib/password.server.js.
 		"PASSWORD_ITERATIONS": "25000"

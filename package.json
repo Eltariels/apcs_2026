@@ -7,6 +7,8 @@
     "build": "react-router build",
     "preview": "npm run build && vite preview",
     "deploy": "npm run build && wrangler deploy",
+    "test": "vitest run",
+    "check": "vitest run && react-router build",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply apcs-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply apcs-db --remote"
@@ -14,7 +16,6 @@
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.0",
     "@tiptap/core": "^3.35.1",
-    "@tiptap/extension-link": "^3.35.1",
     "@tiptap/pm": "^3.35.1",
     "@tiptap/react": "^3.35.1",
     "@tiptap/starter-kit": "^3.35.1",

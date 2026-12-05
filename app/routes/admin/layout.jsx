@@ -1,5 +1,5 @@
 import { Form, NavLink, Outlet } from 'react-router'
-import { count, eq } from 'drizzle-orm'
+import { and, count, eq, isNull } from 'drizzle-orm'
 import { currentUser, requireUserMiddleware } from '~/lib/auth.server.js'
 import { getDb, schema } from '~/lib/db.server.js'
 import { can } from '~/lib/permissions.js'
@@ -9,23 +9,28 @@ export const middleware = [requireUserMiddleware]
 
 export async function loader({ context }) {
   const user = currentUser(context)
-  let enAttente = 0
-  if (can(user, 'users.manage')) {
-    const row = await getDb().select({ n: count() }).from(schema.users).where(eq(schema.users.status, 'pending')).get()
-    enAttente = row?.n ?? 0
+  const db = getDb()
+  const [comptes, relecture] = await db.batch([
+    db.select({ n: count() }).from(schema.users).where(eq(schema.users.status, 'pending')),
+    db.select({ n: count() }).from(schema.entries).where(and(eq(schema.entries.status, 'pending'), isNull(schema.entries.deletedAt))),
+  ])
+  return {
+    user,
+    enAttente: can(user, 'users.manage') ? comptes[0]?.n ?? 0 : 0,
+    aRelire: can(user, 'content.publish') ? relecture[0]?.n ?? 0 : 0,
   }
-  return { user, enAttente }
 }
 
 /** Menu du back-office. `permission` : rubrique visible seulement si autorisée. `bientot` : pas encore développée. */
 const MENU = [
   { titre: 'Général', items: [
     { to: '/admin', label: 'Tableau de bord', end: true },
+    { to: '/admin/aide', label: 'Comment faire ?' },
   ] },
   { titre: 'Contenus', items: [
-    { label: 'Pages', bientot: true },
+    { to: '/admin/actualites', label: 'Actualités', badge: 'aRelire' },
     { label: 'Chiens', bientot: true },
-    { label: 'Actualités', bientot: true },
+    { label: 'Pages', bientot: true },
     { to: '/admin/medias', label: 'Médiathèque' },
   ] },
   { titre: 'Site', items: [
@@ -39,12 +44,13 @@ const MENU = [
     { to: '/admin/roles', label: 'Rôles', permission: 'roles.manage' },
     { to: '/admin/journal', label: 'Journal d’activité', permission: 'logs.view' },
     { to: '/admin/erreurs', label: 'Journal d’erreurs', permission: 'logs.view' },
+    { to: '/admin/sauvegardes', label: 'Sauvegardes', permission: 'settings.manage' },
   ] },
 ]
 
 export default function AdminLayout({ loaderData }) {
-  const { user, enAttente } = loaderData
-  const badges = { enAttente }
+  const { user, enAttente, aRelire } = loaderData
+  const badges = { enAttente, aRelire }
 
   return (
     <ToastProvider>
@@ -95,6 +101,11 @@ export default function AdminLayout({ loaderData }) {
 
       <div className="min-w-0 flex-1">
         <header className="flex flex-wrap items-center justify-end gap-4 border-b border-bordure bg-white px-6 py-3">
+          <form method="get" action="/admin/recherche" role="search" className="mr-auto flex min-w-0 flex-1 basis-64">
+            <label htmlFor="recherche-globale" className="sr-only">Rechercher dans le back-office</label>
+            <input id="recherche-globale" type="search" name="q" placeholder="Rechercher (actualités, photos, comptes…)"
+              className="min-h-11 w-full max-w-md rounded-full border-2 border-bordure bg-fond px-5" />
+          </form>
           <NavLink to="/admin/profil" className="text-right no-underline">
             <span className="block font-bold text-marine">{user.name}</span>
             <span className="block text-sm text-discret">{user.roleName}</span>

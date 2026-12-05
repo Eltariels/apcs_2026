@@ -3,8 +3,8 @@
 Back-office et site de l'APCS, en JavaScript, hébergé sur Cloudflare (gratuit).
 
 - **React Router 8** (site public + admin, rendu serveur) sur **Cloudflare Workers**
-- **D1** (base SQLite) via **Drizzle ORM** · **R2** (photos)
-- **Tailwind CSS 4** · **Zod** (validation)
+- **D1** (base SQLite) via **Drizzle ORM** · **R2** (photos, sauvegardes)
+- **Tailwind CSS 4** · **TipTap** (éditeur de texte) · **Zod** (validation) · **Vitest** (tests)
 
 ## Démarrer en local
 
@@ -17,57 +17,84 @@ npm run dev                # http://localhost:5173
 Puis ouvrir `http://localhost:5173/admin/inscription` : **le premier compte créé devient administrateur**.
 Les inscriptions suivantes sont « en attente » jusqu'à validation par un administrateur.
 
+| Commande | Rôle |
+|---|---|
+| `npm test` | tests automatiques |
+| `npm run check` | tests **puis** build : à lancer avant chaque commit |
+| `npm run db:generate` | crée une migration après modification de `db/schema.js` |
+
 ## Organisation
 
 ```
 app/
 ├─ routes.js                 ← toutes les adresses du site et de l'admin
-├─ root.jsx                  ← squelette HTML + page d'erreur
-├─ entry.server.jsx          ← rendu serveur + enregistrement des erreurs
-├─ components/               ← composants d'interface (ui.jsx…)
+├─ content/                  ← types de contenus, cycle de vie, texte riche (partagé)
+│  ├─ types.js               ← déclarer un nouveau type de contenu ici
+│  └─ workflow.js            ← brouillon → relecture → programmé → publié → archivé
 ├─ lib/
-│  ├─ db.server.js           ← accès à D1
-│  ├─ session.server.js      ← sessions (cookie + table sessions)
-│  ├─ password.server.js     ← hachage PBKDF2 des mots de passe
-│  ├─ auth.server.js         ← middleware de l'admin, permissions, anti-brute-force
+│  ├─ content.server.js      ← LE point d'entrée pour enregistrer un contenu
+│  ├─ auth.server.js · session.server.js · password.server.js
 │  ├─ activity.server.js     ← journal d'activité + journal d'erreurs
-│  ├─ media.server.js        ← stockage R2 des images
-│  ├─ image.client.js        ← redimensionnement des photos dans le navigateur
-│  ├─ permissions.js         ← liste des permissions et des statuts
-│  └─ actions.js             ← libellés des actions du journal
+│  ├─ media.server.js · image.client.js
+│  ├─ cache.server.js        ← cache des pages publiques
+│  └─ maintenance.server.js  ← nettoyage + sauvegardes
+├─ components/               ← interface (éditeur, sélecteur d'image, messages…)
 └─ routes/
-   ├─ accueil.jsx            ← page publique provisoire
-   └─ admin/                 ← connexion, inscription, comptes, rôles, journaux…
-db/schema.js                 ← schéma de la base
-drizzle/                     ← migrations SQL
-workers/app.js               ← point d'entrée Cloudflare
+   ├─ site/                  ← pages publiques (mise en page provisoire)
+   └─ admin/                 ← back-office
+workers/app.js               ← entrée Cloudflare : cache + tâches automatiques
+tests/                       ← tests automatiques
 ```
 
 ## Règles du projet
 
-- **Toute modification passe par `logActivity()`** (`app/lib/activity.server.js`) : compte, date, action, détail avant/après.
-  Chaque nouvelle action reçoit un libellé dans `app/lib/actions.js`.
-- **Chaque page de l'admin vérifie sa permission** avec `requirePermission(context, '…')`.
-  Les permissions sont listées dans `app/lib/permissions.js`.
+- **Enregistrer un contenu = `saveEntry()`** (`app/lib/content.server.js`). Elle gère d'office :
+  permissions, champs obligatoires, modifications simultanées, historique des versions (30 max),
+  journal d'activité, utilisations des images, cache du site.
+- **Toute autre modification passe par `logActivity()`** ; chaque action a un libellé dans `app/lib/actions.js`.
+- **Chaque page de l'admin vérifie sa permission** (`requirePermission`, `can`).
 - Les fichiers `*.server.js` ne sont jamais envoyés au navigateur.
+
+## Contenus (façon WordPress)
+
+- `data` = version en ligne, `draft` = copie de travail. On modifie toujours le brouillon ;
+  « Publier » / « Mettre à jour » le recopie en ligne.
+- Statuts : brouillon, en relecture (contributeurs), programmé, publié, **archivé**
+  (retiré des listes, page toujours accessible et listée dans `/actualites/archives`).
+- Corbeille (30 jours), dupliquer, aperçu, sauvegarde automatique toutes les 30 s
+  (ni dans l'historique ni dans le journal), référencement Google pré-rempli.
+- **Ajouter un type** (chiens, pages…) : le déclarer dans `app/content/types.js`, puis ajouter
+  ses routes dans `app/routes.js` en réutilisant `routes/admin/contenus.jsx` et `contenu.jsx`.
 
 ## Médiathèque
 
-- Les photos sont **redimensionnées dans le navigateur** avant l'envoi (`app/lib/image.client.js`) :
-  une grande version (2000 px max) et une vignette (480 px max), en WebP (JPEG si le navigateur ne sait pas faire de WebP).
-  Cloudflare gratuit ne peut pas traiter d'images côté serveur.
-- Le serveur vérifie le vrai format des fichiers (`sniffImage`) et les range dans **R2** (`app/lib/media.server.js`).
-- Les fichiers sont servis par `/media/<id>/<version>-large.webp` (`app/routes/media.js`), mis en cache un an :
-  chaque remplacement crée une nouvelle adresse.
-- Suppression en deux temps : **corbeille** (restaurable), puis suppression définitive.
-- La table `media_usage` indique où une image est utilisée. Les futurs contenus (pages, chiens…)
-  devront la remplir à l'enregistrement.
+- Photos **redimensionnées dans le navigateur** en 3 tailles (2000 / 1000 / 480 px, WebP),
+  Cloudflare gratuit ne pouvant pas traiter d'images. Sur téléphone : bouton « Prendre une photo ».
+- **Point d'intérêt** : gardé visible quand l'image est recadrée (`object-position`).
+- Images responsives : `imageProps(media, sizes)` dans `app/lib/format.js`.
+- Le serveur vérifie le vrai format des fichiers ; servis par `/media/…` avec cache d'un an.
 
-## Modifier la base
+## Performances
 
-1. Modifier `db/schema.js`
-2. `npm run db:generate` (crée une migration SQL dans `drizzle/`)
-3. `npm run db:migrate:local`
+- Police hébergée par le site (pas d'appel à Google Fonts : RGPD).
+- Pages publiques **mises en cache** chez Cloudflare (`workers/app.js`) ; la clé contient un numéro
+  de version incrémenté à chaque publication. L'en-tête `X-Apcs-Cache-Status: HIT` signale une page
+  servie par le cache. ⚠️ Le cache Cloudflare n'est actif que sur un **domaine personnalisé**
+  (pas sur `*.workers.dev`).
+- Requêtes D1 regroupées (`db.batch`).
+
+## Tâches automatiques (Cron Triggers, gratuits)
+
+Définies dans `wrangler.jsonc`, exécutées par `workers/app.js` → `scheduled()` :
+
+| Quand (UTC) | Quoi |
+|---|---|
+| toutes les 5 min | publications programmées |
+| chaque nuit 2 h 30 | sessions expirées, corbeilles > 30 j, journal > 24 mois, erreurs > 90 j |
+| lundi 3 h | sauvegarde de la base dans R2 (`backups/`, 8 gardées) |
+
+Tester en local (serveur lancé) : `curl "http://localhost:5173/cdn-cgi/handler/scheduled?cron=*/5+*+*+*+*"`.
+Les sauvegardes se téléchargent depuis l'admin (**Sauvegardes**). Les photos (R2) n'y sont pas incluses.
 
 ## Mise en ligne (plus tard)
 
@@ -81,8 +108,6 @@ npm run deploy
 ## Point de vigilance : mots de passe et plan gratuit
 
 Le plan gratuit Workers limite chaque requête à environ **10 ms de calcul**.
-Le hachage des mots de passe (PBKDF2) est volontairement coûteux : il est réglé à
-**25 000 itérations** (`PASSWORD_ITERATIONS` dans `wrangler.jsonc`).
+Le hachage des mots de passe (PBKDF2) est réglé à **25 000 itérations** (`PASSWORD_ITERATIONS`).
 À mesurer après la mise en ligne : si la connexion échoue (erreur 1102), baisser la valeur ;
-si elle passe largement, l'augmenter. Les mots de passe existants sont re-hachés
-automatiquement à la connexion suivante.
+si elle passe largement, l'augmenter. Les mots de passe sont re-hachés à la connexion suivante.

@@ -1,0 +1,88 @@
+import { Card, PageHeader } from '~/components/ui.jsx'
+
+// Page « Comment faire ? » pour les bénévoles.
+
+export const meta = () => [{ title: 'Aide · APCS' }]
+
+const FICHES = [
+  {
+    titre: 'Publier une actualité',
+    etapes: [
+      'Menu « Actualités », puis le bouton « + Nouvelle actualité ».',
+      'Donnez un titre, choisissez une catégorie et une image principale.',
+      'Écrivez le texte. Utilisez « Titre » et « Sous-titre » pour découper les longs textes.',
+      'Cliquez sur « Enregistrer et voir l’aperçu » pour vérifier.',
+      'Cliquez sur « Publier maintenant ». C’est en ligne !',
+    ],
+    note: 'Si vous n’avez pas le droit de publier, le bouton s’appelle « Envoyer en relecture » : un éditeur vérifiera et publiera.',
+  },
+  {
+    titre: 'Programmer une publication',
+    etapes: [
+      'Dans l’actualité, cliquez sur « Programmer la publication… ».',
+      'Choisissez le jour et l’heure.',
+      'Cliquez sur « Programmer ». L’actualité se mettra en ligne toute seule.',
+    ],
+  },
+  {
+    titre: 'Ajouter des photos',
+    etapes: [
+      'Menu « Médiathèque », puis « Choisir des photos » (ou glissez-les dans le cadre).',
+      'Sur téléphone, « Prendre une photo » ouvre directement l’appareil photo.',
+      'Cliquez sur une photo pour lui donner un texte alternatif (une phrase qui la décrit).',
+      'Cliquez sur la tête du chien dans la photo : elle restera toujours visible quand la photo est recadrée.',
+    ],
+    note: 'Les photos sont automatiquement réduites : pas besoin de les retoucher avant.',
+  },
+  {
+    titre: 'Archiver une vieille actualité',
+    etapes: [
+      'Ouvrez l’actualité, puis « Archiver » dans le cadre « Publication ».',
+      'Elle disparaît des listes du site mais reste accessible dans la page « Archives ».',
+      'Pour la remettre : « Désarchiver ».',
+    ],
+  },
+  {
+    titre: 'Corriger une erreur ou revenir en arrière',
+    etapes: [
+      'Ouvrez le contenu : à droite, le cadre « Historique des versions » liste les enregistrements.',
+      'Cliquez sur « Rétablir » à côté de la bonne version : elle revient dans le brouillon.',
+      'Vérifiez, puis « Mettre à jour le site ».',
+    ],
+    note: 'Rien n’est jamais perdu : le texte est aussi enregistré automatiquement toutes les 30 secondes.',
+  },
+  {
+    titre: 'J’ai supprimé quelque chose par erreur',
+    etapes: [
+      'Les éléments supprimés vont dans la « Corbeille » (actualités et médiathèque).',
+      'Ouvrez la corbeille, cochez l’élément, puis « Restaurer ».',
+    ],
+    note: 'La corbeille est vidée automatiquement après 30 jours.',
+  },
+  {
+    titre: 'J’ai oublié mon mot de passe',
+    etapes: [
+      'Demandez à un administrateur : dans « Comptes », il crée un lien de réinitialisation.',
+      'Ouvrez ce lien et choisissez un nouveau mot de passe.',
+    ],
+  },
+]
+
+export default function Aide() {
+  return (
+    <>
+      <PageHeader title="Comment faire ?" description="Les gestes du quotidien, étape par étape." />
+      <div className="grid gap-6 md:grid-cols-2">
+        {FICHES.map((f) => (
+          <Card key={f.titre}>
+            <h2 className="mb-3 text-xl font-extrabold text-marine">{f.titre}</h2>
+            <ol className="flex list-decimal flex-col gap-2 pl-6">
+              {f.etapes.map((e) => <li key={e}>{e}</li>)}
+            </ol>
+            {f.note && <p className="mt-3 rounded-lg bg-ciel px-4 py-3 text-sm font-semibold text-marine">{f.note}</p>}
+          </Card>
+        ))}
+      </div>
+    </>
+  )
+}

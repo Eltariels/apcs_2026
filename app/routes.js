@@ -1,8 +1,11 @@
 import { index, layout, prefix, route } from '@react-router/dev/routes'
 
 export default [
-  // Site public (provisoire : simple aperçu en attendant la maquette choisie).
+  // --- Site public (mise en page provisoire en attendant la maquette choisie) ---
   index('routes/accueil.jsx'),
+  route('actualites', 'routes/site/actualites.jsx', { id: 'actualites' }),
+  route('actualites/archives', 'routes/site/actualites.jsx', { id: 'actualites-archives' }),
+  route('actualites/:slug', 'routes/site/actualite.jsx'),
   // Fichiers de la médiathèque (servis depuis R2).
   route('media/*', 'routes/media.js'),
 
@@ -12,21 +15,33 @@ export default [
     route('inscription', 'routes/admin/inscription.jsx'),
     route('reinitialiser/:token', 'routes/admin/reinitialiser.jsx'),
     route('deconnexion', 'routes/admin/deconnexion.jsx'),
+    // Aperçu d'un contenu, avec la mise en page du site (connexion obligatoire).
+    route('apercu/:id', 'routes/admin/apercu.jsx'),
 
     // Back-office (connexion obligatoire).
     layout('routes/admin/layout.jsx', [
       index('routes/admin/tableau-de-bord.jsx'),
       route('profil', 'routes/admin/profil.jsx'),
+      route('recherche', 'routes/admin/recherche.jsx'),
+      route('aide', 'routes/admin/aide.jsx'),
+
+      // Contenus (un même écran générique par type de contenu).
+      route('actualites', 'routes/admin/contenus.jsx', { id: 'admin-actualites' }),
+      route('actualites/:id', 'routes/admin/contenu.jsx', { id: 'admin-actualite' }),
+
       route('medias', 'routes/admin/medias.jsx'),
       route('medias/envoyer', 'routes/admin/medias-envoyer.js'),
       route('medias/choisir', 'routes/admin/medias-choisir.js'),
       route('medias/:id', 'routes/admin/media.jsx'),
+
       route('comptes', 'routes/admin/comptes.jsx'),
       route('comptes/:id', 'routes/admin/compte.jsx'),
       route('roles', 'routes/admin/roles.jsx'),
       route('roles/:id', 'routes/admin/role.jsx'),
       route('journal', 'routes/admin/journal.jsx'),
       route('erreurs', 'routes/admin/erreurs.jsx'),
+      route('sauvegardes', 'routes/admin/sauvegardes.jsx'),
+      route('sauvegardes/:nom', 'routes/admin/sauvegarde-telecharger.js'),
     ]),
   ]),
 ]
