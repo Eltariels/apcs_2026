@@ -1,0 +1,35 @@
+/**
+ * Configuration Cloudflare du CMS APCS.
+ * https://developers.cloudflare.com/workers/wrangler/configuration/
+ */
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "apcs-cms",
+	"compatibility_date": "2026-12-01",
+	"main": "./workers/app.js",
+	"observability": { "enabled": true },
+	"upload_source_maps": true,
+
+	// Base de données (comptes, rôles, contenus, journaux).
+	// En local, l'identifiant ci-dessous suffit. Avant la mise en ligne :
+	//   npx wrangler d1 create apcs-db  → remplacer database_id par celui fourni.
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "apcs-db",
+			"database_id": "00000000-0000-0000-0000-000000000000",
+			"migrations_dir": "drizzle"
+		}
+	],
+
+	// Stockage des photos (médiathèque). Avant la mise en ligne :
+	//   npx wrangler r2 bucket create apcs-media
+	"r2_buckets": [
+		{ "binding": "MEDIA", "bucket_name": "apcs-media" }
+	],
+
+	"vars": {
+		// Itérations PBKDF2 pour les mots de passe. Voir app/lib/password.server.js.
+		"PASSWORD_ITERATIONS": "25000"
+	}
+}

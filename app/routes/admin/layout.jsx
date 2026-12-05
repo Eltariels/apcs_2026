@@ -1,0 +1,110 @@
+import { Form, NavLink, Outlet } from 'react-router'
+import { count, eq } from 'drizzle-orm'
+import { currentUser, requireUserMiddleware } from '~/lib/auth.server.js'
+import { getDb, schema } from '~/lib/db.server.js'
+import { can } from '~/lib/permissions.js'
+
+export const middleware = [requireUserMiddleware]
+
+export async function loader({ context }) {
+  const user = currentUser(context)
+  let enAttente = 0
+  if (can(user, 'users.manage')) {
+    const row = await getDb().select({ n: count() }).from(schema.users).where(eq(schema.users.status, 'pending')).get()
+    enAttente = row?.n ?? 0
+  }
+  return { user, enAttente }
+}
+
+/** Menu du back-office. `permission` : rubrique visible seulement si autorisée. `bientot` : pas encore développée. */
+const MENU = [
+  { titre: 'Général', items: [
+    { to: '/admin', label: 'Tableau de bord', end: true },
+  ] },
+  { titre: 'Contenus', items: [
+    { label: 'Pages', bientot: true },
+    { label: 'Chiens', bientot: true },
+    { label: 'Actualités', bientot: true },
+    { to: '/admin/medias', label: 'Médiathèque' },
+  ] },
+  { titre: 'Site', items: [
+    { label: 'Menus', bientot: true },
+    { label: 'Réglages', bientot: true },
+    { label: 'Adresses (URL)', bientot: true },
+    { label: 'Extensions et plugins', bientot: true },
+  ] },
+  { titre: 'Administration', items: [
+    { to: '/admin/comptes', label: 'Comptes', permission: 'users.manage', badge: 'enAttente' },
+    { to: '/admin/roles', label: 'Rôles', permission: 'roles.manage' },
+    { to: '/admin/journal', label: 'Journal d’activité', permission: 'logs.view' },
+    { to: '/admin/erreurs', label: 'Journal d’erreurs', permission: 'logs.view' },
+  ] },
+]
+
+export default function AdminLayout({ loaderData }) {
+  const { user, enAttente } = loaderData
+  const badges = { enAttente }
+
+  return (
+    <div className="min-h-screen lg:flex">
+      <aside className="bg-marine text-white lg:sticky lg:top-0 lg:h-screen lg:w-72 lg:flex-none lg:overflow-y-auto">
+        <div className="flex items-center justify-between gap-4 px-6 py-5 lg:block">
+          <a href="/admin" className="block text-white no-underline">
+            <span className="block text-2xl font-extrabold">APCS</span>
+            <span className="block text-xs font-bold tracking-widest text-white/70">BACK-OFFICE</span>
+          </a>
+          <a href="/" className="text-sm font-semibold text-white/80 underline underline-offset-4 lg:mt-2 lg:inline-block">Voir le site</a>
+        </div>
+        <nav aria-label="Menu du back-office" className="flex gap-6 overflow-x-auto px-4 pb-4 lg:block lg:overflow-visible lg:pb-8">
+          {MENU.map((groupe) => {
+            const items = groupe.items.filter((i) => !i.permission || can(user, i.permission))
+            if (!items.length) return null
+            return (
+              <div key={groupe.titre} className="flex-none lg:mb-6">
+                <p className="px-3 pb-2 text-xs font-bold tracking-widest text-white/60 uppercase">{groupe.titre}</p>
+                <ul className="flex gap-1 lg:flex-col">
+                  {items.map((item) => (
+                    <li key={item.label}>
+                      {item.bientot ? (
+                        <span className="flex min-h-11 items-center justify-between gap-2 rounded-lg px-3 whitespace-nowrap text-white/45">
+                          {item.label}<span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-bold">bientôt</span>
+                        </span>
+                      ) : (
+                        <NavLink
+                          to={item.to}
+                          end={item.end}
+                          className={({ isActive }) =>
+                            `flex min-h-11 items-center justify-between gap-2 rounded-lg px-3 whitespace-nowrap font-semibold no-underline ${isActive ? 'bg-white text-marine' : 'text-white hover:bg-white/10'}`}
+                        >
+                          {item.label}
+                          {item.badge && badges[item.badge] > 0 && (
+                            <span className="rounded-full bg-[#F5B83D] px-2 py-0.5 text-xs font-extrabold text-marine">{badges[item.badge]}</span>
+                          )}
+                        </NavLink>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )
+          })}
+        </nav>
+      </aside>
+
+      <div className="min-w-0 flex-1">
+        <header className="flex flex-wrap items-center justify-end gap-4 border-b border-bordure bg-white px-6 py-3">
+          <NavLink to="/admin/profil" className="text-right no-underline">
+            <span className="block font-bold text-marine">{user.name}</span>
+            <span className="block text-sm text-discret">{user.roleName}</span>
+          </NavLink>
+          <Form method="post" action="/admin/deconnexion">
+            <button type="submit" className="min-h-11 rounded-full border-2 border-marine px-5 font-bold text-marine hover:bg-ciel">Se déconnecter</button>
+          </Form>
+        </header>
+        <main className="mx-auto max-w-6xl px-6 py-10">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  )
+}
