@@ -22,6 +22,13 @@
       "when": 1796480535827,
       "tag": "0002_mediatheque",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796481880176,
+      "tag": "0003_contenus",
+      "breakpoints": true
     }
   ]
 }

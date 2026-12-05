@@ -42,4 +42,6 @@ export const FIELD_LABELS = {
   alt: 'Texte alternatif',
   fichier: 'Fichier',
   dimensions: 'Dimensions',
+  focalX: 'Point d’intérêt (horizontal, %)',
+  focalY: 'Point d’intérêt (vertical, %)',
 }

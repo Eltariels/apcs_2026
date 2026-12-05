@@ -5,7 +5,8 @@ import { getDb, schema } from '~/lib/db.server.js'
 import { assertSameOrigin } from '~/lib/request.server.js'
 import { logActivity } from '~/lib/activity.server.js'
 import { can } from '~/lib/permissions.js'
-import { Alert, Button, Card, PageHeader, formatDate } from '~/components/ui.jsx'
+import { Button, Card, PageHeader, formatDate } from '~/components/ui.jsx'
+import { useActionToast } from '~/components/Toast.jsx'
 
 export const meta = () => [{ title: 'Journal d’erreurs · APCS' }]
 
@@ -34,6 +35,7 @@ export async function action({ request, context }) {
 
 export default function Erreurs({ loaderData, actionData }) {
   const { erreurs, total, page, pages, peutPurger } = loaderData
+  useActionToast(actionData)
   return (
     <>
       <PageHeader title="Journal d’erreurs" description={`${total} erreur${total > 1 ? 's' : ''} technique${total > 1 ? 's' : ''} enregistrée${total > 1 ? 's' : ''}`}>
@@ -41,7 +43,6 @@ export default function Erreurs({ loaderData, actionData }) {
           <Form method="post"><Button variant="secondaire">Purger (plus de 30 jours)</Button></Form>
         )}
       </PageHeader>
-      {actionData?.ok && <div className="mb-6"><Alert type="succes">{actionData.ok}</Alert></div>}
       {erreurs.length === 0 ? (
         <Card><p className="text-discret">Aucune erreur enregistrée. Tout va bien.</p></Card>
       ) : (

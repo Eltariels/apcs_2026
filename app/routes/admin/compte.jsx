@@ -11,6 +11,8 @@ import { countActiveAdmins, findUserByEmail, listRoles } from '~/lib/users.serve
 import { ADMIN_ROLE, USER_STATUS } from '~/lib/permissions.js'
 import { diff } from '~/lib/diff.js'
 import { Alert, Button, Card, Field, PageHeader, Select, StatusBadge, formatDate } from '~/components/ui.jsx'
+import { useActionToast } from '~/components/Toast.jsx'
+import { useUnsavedChanges } from '~/components/useUnsavedChanges.js'
 
 export const meta = ({ loaderData }) => [{ title: `${loaderData?.compte.name ?? 'Compte'} · APCS` }]
 
@@ -116,6 +118,8 @@ export default function Compte({ loaderData, actionData }) {
   const { compte, roles, activite, estMoi } = loaderData
   const busy = useNavigation().state === 'submitting'
   const e = actionData?.errors ?? {}
+  useActionToast(actionData)
+  const { formRef } = useUnsavedChanges()
   return (
     <>
       <p className="mb-4"><Link to="/admin/comptes" className="font-bold text-bleu underline underline-offset-4">← Tous les comptes</Link></p>
@@ -124,7 +128,6 @@ export default function Compte({ loaderData, actionData }) {
       </PageHeader>
 
       <div className="mb-6 flex flex-col gap-3">
-        {actionData?.ok && <Alert type="succes">{actionData.ok}</Alert>}
         {actionData?.error && <Alert type="erreur">{actionData.error}</Alert>}
         {actionData?.lien && (
           <Alert type="info">
@@ -138,7 +141,7 @@ export default function Compte({ loaderData, actionData }) {
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <Card>
           <h2 className="mb-5 text-xl font-extrabold text-marine">Informations</h2>
-          <Form method="post" className="flex flex-col gap-5" noValidate>
+          <Form method="post" ref={formRef} className="flex flex-col gap-5" noValidate>
             <Field label="Nom" name="name" defaultValue={compte.name} required error={e.name?.[0]} />
             <Field label="Adresse email" name="email" type="email" defaultValue={compte.email} required error={e.email?.[0]} />
             <Select label="Rôle" name="roleId" defaultValue={compte.roleId} disabled={estMoi}

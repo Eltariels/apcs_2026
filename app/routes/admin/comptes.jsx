@@ -6,6 +6,7 @@ import { assertSameOrigin } from '~/lib/request.server.js'
 import { logActivity } from '~/lib/activity.server.js'
 import { USER_STATUS } from '~/lib/permissions.js'
 import { Alert, Button, Card, PageHeader, StatusBadge, formatDate } from '~/components/ui.jsx'
+import { useActionToast } from '~/components/Toast.jsx'
 
 export const meta = () => [{ title: 'Comptes · APCS' }]
 
@@ -57,6 +58,7 @@ const FILTRES = [
 ]
 
 export default function Comptes({ loaderData, actionData }) {
+  useActionToast(actionData)
   const [params] = useSearchParams()
   const actif = params.get('statut') ?? ''
   return (
@@ -74,7 +76,6 @@ export default function Comptes({ loaderData, actionData }) {
         ))}
       </nav>
 
-      {actionData?.ok && <div className="mb-6"><Alert type="succes">{actionData.ok}</Alert></div>}
       {actionData?.error && <div className="mb-6"><Alert type="erreur">{actionData.error}</Alert></div>}
 
       <Card className="overflow-x-auto p-0">

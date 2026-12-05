@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { data, Form, Link, redirect, useNavigation } from 'react-router'
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
@@ -5,11 +6,13 @@ import { currentUser } from '~/lib/auth.server.js'
 import { getDb, schema } from '~/lib/db.server.js'
 import { assertSameOrigin } from '~/lib/request.server.js'
 import { logActivity } from '~/lib/activity.server.js'
-import { deleteObjects, getMedia, getUsages } from '~/lib/media.server.js'
+import { deleteObjects, getMedia, getUsages, mediaKeys } from '~/lib/media.server.js'
 import { can } from '~/lib/permissions.js'
 import { diff } from '~/lib/diff.js'
 import { formatSize, mediaUrl } from '~/lib/format.js'
 import { MediaUploader } from '~/components/MediaUploader.jsx'
+import { useActionToast } from '~/components/Toast.jsx'
+import { useUnsavedChanges } from '~/components/useUnsavedChanges.js'
 import { Alert, Button, Card, Field, PageHeader, formatDate } from '~/components/ui.jsx'
 
 export const meta = ({ loaderData }) => [{ title: `${loaderData?.media.title || 'Image'} · Médiathèque · APCS` }]
@@ -35,9 +38,12 @@ export async function loader({ params, context }) {
   }
 }
 
+const pct = z.coerce.number().min(0).max(100).transform((n) => Math.round(n * 10) / 10)
 const schemaInfos = z.object({
   title: z.string().trim().max(120, 'Titre trop long (120 caractères maximum).'),
   alt: z.string().trim().max(250, 'Texte trop long (250 caractères maximum).'),
+  focalX: pct,
+  focalY: pct,
 })
 
 export async function action({ request, params, context }) {
@@ -52,20 +58,23 @@ export async function action({ request, params, context }) {
 
   if (intent === 'update') {
     if (!can(user, 'media.upload')) refuse()
-    const parsed = schemaInfos.safeParse({ title: form.get('title') ?? '', alt: form.get('alt') ?? '' })
+    const parsed = schemaInfos.safeParse({
+      title: form.get('title') ?? '', alt: form.get('alt') ?? '',
+      focalX: form.get('focalX') ?? media.focalX, focalY: form.get('focalY') ?? media.focalY,
+    })
     if (!parsed.success) return data({ errors: z.flattenError(parsed.error).fieldErrors }, { status: 400 })
-    const changes = diff(media, parsed.data, ['title', 'alt'])
+    const changes = diff(media, parsed.data, ['title', 'alt', 'focalX', 'focalY'])
     if (!Object.keys(changes).length) return { ok: 'Aucune modification.' }
     await db.update(schema.media).set({ ...parsed.data, updatedAt: Date.now() }).where(eq(schema.media.id, media.id))
-    await logActivity(request, { user, action: 'media.update', entityType: 'media', entityId: media.id, summary: `${user.name} a modifié les informations de l’image « ${parsed.data.title || media.originalName} »`, details: changes })
-    return { ok: 'Informations enregistrées.' }
+    await logActivity(request, { user, action: 'media.update', entityType: 'media', entityId: media.id, summary: `${user.name} a modifié l’image « ${parsed.data.title || media.originalName} »`, details: changes })
+    return { ok: 'Image enregistrée.' }
   }
 
   if (intent === 'trash') {
     if (!can(user, 'media.delete')) refuse()
     await db.update(schema.media).set({ deletedAt: Date.now() }).where(eq(schema.media.id, media.id))
     await logActivity(request, { user, action: 'media.trash', entityType: 'media', entityId: media.id, summary: `${user.name} a mis l’image « ${nom} » à la corbeille` })
-    return { ok: 'Image mise à la corbeille. Elle peut être restaurée.' }
+    return { ok: 'Image mise à la corbeille.' }
   }
 
   if (intent === 'restore') {
@@ -78,7 +87,7 @@ export async function action({ request, params, context }) {
   if (intent === 'delete') {
     if (!can(user, 'media.delete')) refuse()
     if (!media.deletedAt) return data({ error: 'Mettez d’abord l’image à la corbeille.' }, { status: 400 })
-    await deleteObjects([media.keyLarge, media.keyThumb])
+    await deleteObjects(mediaKeys(media))
     await db.delete(schema.media).where(eq(schema.media.id, media.id))
     await logActivity(request, {
       user, action: 'media.delete', entityType: 'media', entityId: media.id,
@@ -97,10 +106,26 @@ function CopierAdresse({ chemin }) {
       type="button"
       className="font-bold text-bleu underline underline-offset-4"
       onClick={async (e) => {
+        const bouton = e.currentTarget
         const url = new URL(chemin, window.location.origin).toString()
-        try { await navigator.clipboard.writeText(url); e.currentTarget.textContent = 'Adresse copiée ✓' } catch { prompt('Adresse de l’image :', url) }
+        try { await navigator.clipboard.writeText(url); bouton.textContent = 'Adresse copiée ✓' } catch { prompt('Adresse de l’image :', url) }
       }}
     >Copier l’adresse de l’image</button>
+  )
+}
+
+/** Aperçu de deux recadrages pour vérifier le point d'intérêt. */
+function ApercuRecadrage({ media, fx, fy }) {
+  const src = mediaUrl(media.keyMedium || media.keyLarge)
+  return (
+    <div className="mt-4 flex flex-wrap gap-3" aria-label="Exemples de recadrage">
+      {[['Carré', 'aspect-square w-28'], ['Bandeau', 'aspect-[16/7] w-56']].map(([nom, cls]) => (
+        <figure key={nom} className="m-0">
+          <img src={src} alt="" className={`${cls} rounded-lg object-cover`} style={{ objectPosition: `${fx}% ${fy}%` }} />
+          <figcaption className="mt-1 text-xs text-discret">{nom}</figcaption>
+        </figure>
+      ))}
+    </div>
   )
 }
 
@@ -109,6 +134,19 @@ export default function Media({ loaderData, actionData }) {
   const busy = useNavigation().state === 'submitting'
   const corbeille = !!media.deletedAt
   const e = actionData?.errors ?? {}
+  const [fx, setFx] = useState(media.focalX)
+  const [fy, setFy] = useState(media.focalY)
+  const { formRef, markDirty } = useUnsavedChanges()
+  useActionToast(actionData)
+
+  /** Clic sur l'image : place le point d'intérêt. */
+  function placer(ev) {
+    if (!peutModifier || corbeille) return
+    const r = ev.currentTarget.getBoundingClientRect()
+    setFx(Math.round(((ev.clientX - r.left) / r.width) * 1000) / 10)
+    setFy(Math.round(((ev.clientY - r.top) / r.height) * 1000) / 10)
+    markDirty()
+  }
 
   return (
     <>
@@ -119,21 +157,36 @@ export default function Media({ loaderData, actionData }) {
       </p>
       <PageHeader title={media.title || media.originalName} description={corbeille ? `Dans la corbeille depuis le ${formatDate(media.deletedAt)}` : undefined} />
 
-      <div className="mb-6 flex flex-col gap-3">
-        {actionData?.ok && <Alert type="succes">{actionData.ok}</Alert>}
-        {actionData?.error && <Alert type="erreur">{actionData.error}</Alert>}
-      </div>
+      {actionData?.error && <div className="mb-6"><Alert type="erreur">{actionData.error}</Alert></div>}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <div className="flex flex-col gap-6">
-          <Card className="flex items-center justify-center bg-fond p-4">
-            <img src={mediaUrl(media.keyLarge)} alt={media.alt} className="max-h-[70vh] w-auto rounded-lg" />
+          <Card className="bg-fond p-4">
+            <div className="flex justify-center">
+              <div className={`relative inline-block ${peutModifier && !corbeille ? 'cursor-crosshair' : ''}`} onClick={placer}>
+                <img src={mediaUrl(media.keyLarge)} alt={media.alt} className="block max-h-[65vh] w-auto rounded-lg" />
+                {peutModifier && !corbeille && (
+                  <span aria-hidden="true" className="pointer-events-none absolute size-8 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 border-white shadow-[0_0_0_2px_#0B3447]"
+                    style={{ left: `${fx}%`, top: `${fy}%` }} />
+                )}
+              </div>
+            </div>
+            {peutModifier && !corbeille && (
+              <>
+                <p className="mt-3 text-center text-sm text-discret">
+                  <b>Point d’intérêt :</b> cliquez sur l’élément important (la tête du chien). Il restera toujours visible quand l’image est recadrée sur le site.
+                </p>
+                <ApercuRecadrage media={media} fx={fx} fy={fy} />
+              </>
+            )}
           </Card>
 
           {peutModifier && !corbeille && (
             <Card>
               <h2 className="mb-5 text-xl font-extrabold text-marine">Informations</h2>
-              <Form method="post" className="flex flex-col gap-5" noValidate>
+              <Form method="post" ref={formRef} className="flex flex-col gap-5" noValidate>
+                <input type="hidden" name="focalX" value={fx} />
+                <input type="hidden" name="focalY" value={fy} />
                 <Field label="Titre" name="title" defaultValue={media.title} error={e.title?.[0]} hint="Pour retrouver l’image dans la médiathèque." />
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="alt" className="font-bold">Texte alternatif</label>
@@ -199,7 +252,7 @@ export default function Media({ loaderData, actionData }) {
                   {usages.length > 0 && (
                     <div className="mt-3"><Alert type="alerte">Attention : cette image est utilisée à {usages.length} endroit{usages.length > 1 ? 's' : ''} du site.</Alert></div>
                   )}
-                  <p className="mt-2 mb-4 text-sm text-discret">L’image va dans la corbeille et peut être restaurée.</p>
+                  <p className="mt-2 mb-4 text-sm text-discret">L’image va dans la corbeille (30 jours) et peut être restaurée.</p>
                   <Form method="post"><Button variant="danger" name="intent" value="trash" disabled={busy}>Mettre à la corbeille</Button></Form>
                 </>
               )}

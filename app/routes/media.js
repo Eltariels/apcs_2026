@@ -4,7 +4,7 @@ import { env } from 'cloudflare:workers'
 // Les adresses changent à chaque remplacement : on peut donc mettre en cache un an.
 export async function loader({ request, params }) {
   const key = params['*'] ?? ''
-  if (!/^[0-9a-f-]{36}\/[A-Za-z0-9_-]+-(large|thumb)\.(webp|jpg)$/.test(key)) {
+  if (!/^[0-9a-f-]{36}\/[A-Za-z0-9_-]+-(large|medium|thumb)\.(webp|jpg)$/.test(key)) {
     return new Response('Introuvable', { status: 404 })
   }
   const object = await env.MEDIA.get(key, { onlyIf: request.headers })

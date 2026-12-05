@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, index } from 'drizzle-orm/sqlite-core'
+import { sqliteTable, text, integer, real, index, uniqueIndex } from 'drizzle-orm/sqlite-core'
 
 // Toutes les dates sont stockées en millisecondes (Date.now()).
 
@@ -71,13 +71,17 @@ export const activityLog = sqliteTable('activity_log', {
 
 /**
  * Médiathèque. Les fichiers sont dans R2 ; on stocke ici leurs clés et infos.
- * Chaque image existe en deux tailles, générées dans le navigateur à l'envoi :
- * "large" (2000 px max) et "thumb" (480 px max).
+ * Chaque image existe en trois tailles, générées dans le navigateur à l'envoi :
+ * "large" (2000 px max), "medium" (1000 px max) et "thumb" (480 px max).
  */
 export const media = sqliteTable('media', {
   id: text('id').primaryKey(),
   keyLarge: text('key_large').notNull(),
+  keyMedium: text('key_medium').notNull().default(''),
   keyThumb: text('key_thumb').notNull(),
+  /** Point d'intérêt (en %), gardé visible quand l'image est recadrée. */
+  focalX: real('focal_x').notNull().default(50),
+  focalY: real('focal_y').notNull().default(50),
   mime: text('mime').notNull(), // image/webp ou image/jpeg
   originalName: text('original_name').notNull(),
   title: text('title').notNull().default(''),
@@ -107,6 +111,62 @@ export const mediaUsage = sqliteTable('media_usage', {
   label: text('label').notNull(), // ex. "Page Accueil – bloc Hero"
   url: text('url'), // lien vers l'écran d'édition
 }, (t) => [index('media_usage_media_idx').on(t.mediaId), index('media_usage_entity_idx').on(t.entityType, t.entityId)])
+
+/**
+ * Contenus éditoriaux (actualités, et plus tard chiens, pages…), façon WordPress.
+ *
+ * - `data`  : la version EN LIGNE (null tant que jamais publiée)
+ * - `draft` : la copie de travail (null s'il n'y a pas de modification en cours)
+ * On modifie toujours `draft` ; « Publier » la recopie dans `data`.
+ *
+ * Statuts : draft (brouillon), pending (en relecture), scheduled (programmé),
+ * published (publié), archived (archivé : retiré des listes, page toujours accessible).
+ */
+export const entries = sqliteTable('entries', {
+  id: text('id').primaryKey(),
+  type: text('type').notNull(), // ex. "article"
+  status: text('status').notNull().default('draft'),
+  /** Titre de travail (liste et recherche dans l'admin). */
+  title: text('title').notNull().default(''),
+  /** Adresse en ligne (fixée à la publication). */
+  slug: text('slug'),
+  data: text('data', { mode: 'json' }),
+  draft: text('draft', { mode: 'json' }),
+  authorId: text('author_id'),
+  lastEditorId: text('last_editor_id'),
+  publishAt: integer('publish_at'),
+  publishedAt: integer('published_at'),
+  archivedAt: integer('archived_at'),
+  /** Augmente à chaque enregistrement : détecte les modifications simultanées. */
+  version: integer('version').notNull().default(1),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+  deletedAt: integer('deleted_at'),
+}, (t) => [
+  index('entries_type_status_idx').on(t.type, t.status),
+  uniqueIndex('entries_type_slug_idx').on(t.type, t.slug),
+  index('entries_updated_idx').on(t.updatedAt),
+])
+
+/** Historique des versions d'un contenu (« revenir à cette version »). */
+export const revisions = sqliteTable('revisions', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  entryId: text('entry_id').notNull().references(() => entries.id, { onDelete: 'cascade' }),
+  version: integer('version').notNull(),
+  kind: text('kind').notNull(), // "save", "publish", "restore"
+  title: text('title').notNull().default(''),
+  data: text('data', { mode: 'json' }).notNull(),
+  authorId: text('author_id'),
+  authorLabel: text('author_label'),
+  createdAt: integer('created_at').notNull(),
+}, (t) => [index('revisions_entry_idx').on(t.entryId, t.createdAt)])
+
+/** Réglages clé / valeur (coordonnées, version du cache…). */
+export const settings = sqliteTable('settings', {
+  key: text('key').primaryKey(),
+  value: text('value', { mode: 'json' }),
+  updatedAt: integer('updated_at').notNull(),
+})
 
 /** Journal d'erreurs techniques. */
 export const errorLog = sqliteTable('error_log', {

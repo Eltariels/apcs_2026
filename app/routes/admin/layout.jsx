@@ -3,6 +3,7 @@ import { count, eq } from 'drizzle-orm'
 import { currentUser, requireUserMiddleware } from '~/lib/auth.server.js'
 import { getDb, schema } from '~/lib/db.server.js'
 import { can } from '~/lib/permissions.js'
+import { ToastProvider } from '~/components/Toast.jsx'
 
 export const middleware = [requireUserMiddleware]
 
@@ -46,6 +47,7 @@ export default function AdminLayout({ loaderData }) {
   const badges = { enAttente }
 
   return (
+    <ToastProvider>
     <div className="min-h-screen lg:flex">
       <aside className="bg-marine text-white lg:sticky lg:top-0 lg:h-screen lg:w-72 lg:flex-none lg:overflow-y-auto">
         <div className="flex items-center justify-between gap-4 px-6 py-5 lg:block">
@@ -106,5 +108,6 @@ export default function AdminLayout({ loaderData }) {
         </main>
       </div>
     </div>
+    </ToastProvider>
   )
 }

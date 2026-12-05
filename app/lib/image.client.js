@@ -4,6 +4,7 @@
 
 export const TAILLES = {
   large: { max: 2000, quality: 0.82 },
+  medium: { max: 1000, quality: 0.8 },
   thumb: { max: 480, quality: 0.75 },
 }
 
@@ -49,8 +50,9 @@ export async function prepareImage(file) {
   }
   try {
     const large = await encode(bitmap, TAILLES.large)
+    const medium = await encode(bitmap, TAILLES.medium)
     const thumb = await encode(bitmap, TAILLES.thumb)
-    return { large, thumb }
+    return { large, medium, thumb }
   } finally {
     bitmap.close()
   }
@@ -61,10 +63,11 @@ export async function prepareImage(file) {
  * @param {File} file @param {{ replaceId?: string }} [options]
  */
 export async function uploadImage(file, options = {}) {
-  const { large, thumb } = await prepareImage(file)
+  const { large, medium, thumb } = await prepareImage(file)
   const ext = large.blob.type === 'image/webp' ? 'webp' : 'jpg'
   const form = new FormData()
   form.append('large', large.blob, `large.${ext}`)
+  form.append('medium', medium.blob, `medium.${ext}`)
   form.append('thumb', thumb.blob, `thumb.${ext}`)
   form.append('width', String(large.width))
   form.append('height', String(large.height))

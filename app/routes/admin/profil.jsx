@@ -10,6 +10,7 @@ import { createSession, destroyUserSessions } from '~/lib/session.server.js'
 import { findUserByEmail } from '~/lib/users.server.js'
 import { diff } from '~/lib/diff.js'
 import { Alert, Button, Card, Field, PageHeader } from '~/components/ui.jsx'
+import { useActionToast } from '~/components/Toast.jsx'
 
 export const meta = () => [{ title: 'Mon profil · APCS' }]
 
@@ -66,13 +67,13 @@ export default function Profil({ loaderData, actionData }) {
   const busy = useNavigation().state === 'submitting'
   const p = actionData?.form === 'profil' ? actionData : null
   const m = actionData?.form === 'password' ? actionData : null
+  useActionToast(actionData)
   return (
     <>
       <PageHeader title="Mon profil" description={`Rôle : ${user.roleName}`} />
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <h2 className="mb-5 text-xl font-extrabold text-marine">Mes informations</h2>
-          {p?.ok && <div className="mb-4"><Alert type="succes">{p.ok}</Alert></div>}
           <Form method="post" className="flex flex-col gap-5" noValidate>
             <Field label="Nom" name="name" defaultValue={user.name} required error={p?.errors?.name?.[0]} />
             <Field label="Adresse email" name="email" type="email" defaultValue={user.email} required error={p?.errors?.email?.[0]} />
@@ -81,7 +82,6 @@ export default function Profil({ loaderData, actionData }) {
         </Card>
         <Card>
           <h2 className="mb-5 text-xl font-extrabold text-marine">Changer mon mot de passe</h2>
-          {m?.ok && <div className="mb-4"><Alert type="succes">{m.ok}</Alert></div>}
           {m?.error && <div className="mb-4"><Alert type="erreur">{m.error}</Alert></div>}
           <Form method="post" className="flex flex-col gap-5">
             <Field label="Mot de passe actuel" name="current" type="password" autoComplete="current-password" required />

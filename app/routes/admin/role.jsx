@@ -8,6 +8,8 @@ import { logActivity } from '~/lib/activity.server.js'
 import { ADMIN_ROLE, DEFAULT_ROLE, PERMISSIONS, PERMISSION_IDS } from '~/lib/permissions.js'
 import { diff } from '~/lib/diff.js'
 import { Alert, Button, Card, Field, PageHeader } from '~/components/ui.jsx'
+import { useActionToast } from '~/components/Toast.jsx'
+import { useUnsavedChanges } from '~/components/useUnsavedChanges.js'
 
 export const meta = ({ loaderData }) => [{ title: `Rôle ${loaderData?.role.name ?? ''} · APCS` }]
 
@@ -69,19 +71,20 @@ export default function Role({ loaderData, actionData }) {
   const busy = useNavigation().state === 'submitting'
   const estAdmin = role.id === ADMIN_ROLE
   const e = actionData?.errors ?? {}
+  useActionToast(actionData)
+  const { formRef } = useUnsavedChanges()
   return (
     <>
       <p className="mb-4"><Link to="/admin/roles" className="font-bold text-bleu underline underline-offset-4">← Tous les rôles</Link></p>
       <PageHeader title={role.name} description={`${comptes} compte${comptes > 1 ? 's' : ''} avec ce rôle`} />
 
       <div className="mb-6 flex flex-col gap-3">
-        {actionData?.ok && <Alert type="succes">{actionData.ok}</Alert>}
         {actionData?.error && <Alert type="erreur">{actionData.error}</Alert>}
         {estAdmin && <Alert type="info">L’administrateur a toujours toutes les permissions. On peut seulement changer son nom et sa description.</Alert>}
         {role.id === DEFAULT_ROLE && <Alert type="info">C’est le rôle donné automatiquement aux nouvelles inscriptions.</Alert>}
       </div>
 
-      <Form method="post" className="flex flex-col gap-6">
+      <Form method="post" ref={formRef} className="flex flex-col gap-6">
         <Card className="grid gap-5 md:grid-cols-2">
           <Field label="Nom" name="name" defaultValue={role.name} required error={e.name?.[0]} />
           <Field label="Description" name="description" defaultValue={role.description} error={e.description?.[0]} />

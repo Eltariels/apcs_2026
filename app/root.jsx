@@ -1,11 +1,7 @@
 import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration } from 'react-router'
+// Police hébergée par le site lui-même (pas d'appel à Google : plus rapide et conforme RGPD).
+import '@fontsource-variable/manrope'
 import './app.css'
-
-export const links = () => [
-  { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
-  { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossOrigin: 'anonymous' },
-  { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap' },
-]
 
 export function Layout({ children }) {
   return (

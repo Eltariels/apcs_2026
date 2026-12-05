@@ -19,6 +19,7 @@ export default [
       route('profil', 'routes/admin/profil.jsx'),
       route('medias', 'routes/admin/medias.jsx'),
       route('medias/envoyer', 'routes/admin/medias-envoyer.js'),
+      route('medias/choisir', 'routes/admin/medias-choisir.js'),
       route('medias/:id', 'routes/admin/media.jsx'),
       route('comptes', 'routes/admin/comptes.jsx'),
       route('comptes/:id', 'routes/admin/compte.jsx'),
