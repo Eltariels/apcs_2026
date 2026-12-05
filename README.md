@@ -96,6 +96,10 @@ Définies dans `wrangler.jsonc`, exécutées par `workers/app.js` → `scheduled
 Tester en local (serveur lancé) : `curl "http://localhost:5173/cdn-cgi/handler/scheduled?cron=*/5+*+*+*+*"`.
 Les sauvegardes se téléchargent depuis l'admin (**Sauvegardes**). Les photos (R2) n'y sont pas incluses.
 
+En plus, D1 garde un historique « Time Travel » : **7 jours sur le plan gratuit**, pour revenir
+à n'importe quelle minute (`npx wrangler d1 time-travel restore apcs-db --timestamp=…`).
+Au-delà, ce sont nos sauvegardes hebdomadaires qui prennent le relais.
+
 ## Mise en ligne (plus tard)
 
 ```bash
