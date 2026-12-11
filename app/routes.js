@@ -58,6 +58,7 @@ export default [
       route('sauvegardes', 'routes/admin/sauvegardes.jsx'),
       route('sauvegardes/:nom', 'routes/admin/sauvegarde-telecharger.js'),
       route('reglages', 'routes/admin/reglages.jsx'),
+      route('menus', 'routes/admin/menus.jsx'),
       route('*', 'routes/site/introuvable.jsx', { id: 'admin-introuvable' }),
     ]),
   ]),

@@ -34,7 +34,7 @@ const MENU = [
     { to: '/admin/medias', label: 'Médiathèque' },
   ] },
   { titre: 'Site', items: [
-    { label: 'Menus', bientot: true },
+    { to: '/admin/menus', label: 'Menus', permission: 'settings.manage' },
     { to: '/admin/reglages', label: 'Réglages', permission: 'settings.manage' },
     { label: 'Adresses (URL)', bientot: true },
     { label: 'Extensions et plugins', bientot: true },
