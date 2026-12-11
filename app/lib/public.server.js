@@ -113,8 +113,9 @@ const BLOC_CHIENS = {
  * images, et contenus des blocs « vivants » (liste de chiens, dernières actualités).
  * @param {any[]} blocks
  * @param {(id: string) => any} getBlockType
+ * @param {(bloc: any) => Promise<any>} [pluginLoader] données des blocs apportés par les extensions
  */
-export async function loadBlocksData(blocks, getBlockType) {
+export async function loadBlocksData(blocks, getBlockType, pluginLoader) {
   const liste = Array.isArray(blocks) ? blocks : []
   const ids = []
   for (const b of liste) {
@@ -136,6 +137,9 @@ export async function loadBlocksData(blocks, getBlockType) {
       const r = await listLive({ type: 'article', parPage: Number(b.count) || 3, categorie: b.category || null })
       vivants[b.id] = { items: r.items, total: r.total }
       ids.push(...r.items.map((i) => i.data?.cover))
+    } else if (pluginLoader && getBlockType(b.type)?.plugin) {
+      const d = await pluginLoader(b)
+      if (d !== undefined) vivants[b.id] = d
     }
   }))
   return { medias: await mediaMap(ids), vivants }

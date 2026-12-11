@@ -99,6 +99,44 @@ tests/                       ← tests automatiques
 - Images responsives : `imageProps(media, sizes)` dans `app/lib/format.js`.
 - Le serveur vérifie le vrai format des fichiers ; servis par `/media/…` avec cache d'un an.
 
+## Extensions et plugins
+
+Écran **Extensions et plugins** (permission `plugins.manage`) : activer, désactiver et régler chaque extension.
+L'état est enregistré dans le réglage `plugins` (`{ enabled: { id: true }, config: { id: {…} } }`).
+Une extension désactivée garde ses réglages ; ses blocs restent dans les pages mais ne s'affichent plus
+(l'écran indique les pages concernées avant de la désactiver).
+
+Livrées avec le site :
+- **Bandeau d'annonce** : un message en haut de toutes les pages, avec couleur, lien et date de fin ;
+- **Nos chiffres** : bloc de page avec le nombre de chiens adoptés (compté tout seul), en attente, et les années d'existence.
+
+### Créer une extension
+
+1. Créer `app/plugins/mon-extension/index.jsx` (partie commune, envoyée au navigateur) :
+
+```jsx
+export default {
+  id: 'mon-extension',            // minuscules, chiffres, tirets
+  nom: 'Mon extension', description: 'Ce qu’elle fait, en une phrase.', version: '1.0.0',
+  settings: [ /* champs, mêmes types que partout : text, textarea, select, date, link, image… */ ],
+  blocks: [{                      // blocs de page (identifiant commençant par « mon-extension- »)
+    id: 'mon-extension-bloc', label: 'Mon bloc', icone: '★', description: '…',
+    fields: [ /* champs du bloc */ ],
+    Render: ({ bloc, data, medias }) => <div>{bloc.title}</div>,
+  }],
+  site: { avantEntete: ({ config, data }) => null, piedDePage: ({ config, data }) => null },
+}
+```
+
+2. Si elle a besoin de la base ou d'une tâche de nuit : `app/plugins/mon-extension/server.js`
+   (jamais envoyé au navigateur) avec, au choix, `loadSite({ config })`, `loadBlock: { 'mon-extension-bloc': (bloc, { config }) => données }`
+   et `daily({ config })` (lancé chaque nuit vers 2 h 30).
+3. L'ajouter à `PLUGINS` dans `app/plugins/registry.js` (et à `PLUGINS_SERVER` dans `registry.server.js` s'il y a un `server.js`).
+4. `npm run check` : les tests vérifient que l'extension est bien déclarée.
+
+Une extension qui plante n'emporte pas le site : son affichage est simplement masqué et l'erreur
+part dans le **Journal d'erreurs**. L'extension « Bandeau d'annonce » sert d'exemple complet.
+
 ## Performances
 
 - Police hébergée par le site (pas d'appel à Google Fonts : RGPD).

@@ -2,6 +2,7 @@ import { createRequestHandler } from 'react-router'
 import { getCacheVersion } from '../app/lib/cache.server.js'
 import { publishDueEntries } from '../app/lib/content.server.js'
 import { createBackup, runCleanup } from '../app/lib/maintenance.server.js'
+import { runPluginsDaily } from '../app/lib/plugins.server.js'
 
 const requestHandler = createRequestHandler(
   () => import('virtual:react-router/server-build'),
@@ -61,8 +62,8 @@ export default {
       case '*/5 * * * *': // publications programmées
         ctx.waitUntil(publishDueEntries())
         break
-      case '30 2 * * *': // nettoyage quotidien
-        ctx.waitUntil(runCleanup())
+      case '30 2 * * *': // nettoyage quotidien + tâches de nuit des extensions
+        ctx.waitUntil(runCleanup().then(() => runPluginsDaily()))
         break
       case '0 3 * * 1': // sauvegarde hebdomadaire (lundi)
         ctx.waitUntil(createBackup('automatique'))

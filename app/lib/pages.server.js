@@ -5,6 +5,7 @@ import { loadBlocksData, mediaMap } from './public.server.js'
 import { getBlockType } from '../content/blocks.js'
 import { bumpCacheVersion } from './cache.server.js'
 import { logActivity } from './activity.server.js'
+import { activeIds, pluginBlockData, pluginsState } from './plugins.server.js'
 
 // Pages en blocs : lecture pour le site public.
 
@@ -20,19 +21,22 @@ async function pageEnLigne(cond) {
 
 /** Tout ce qu'il faut pour afficher une page : contenu, images, blocs « vivants ». */
 export async function pageData(entry, contenu = entry.data) {
-  const data = await loadBlocksData(contenu.blocks, getBlockType)
-  const seo = await mediaMap([contenu.seoImage])
   const { plugins } = await readSettings(['plugins'])
+  const state = pluginsState(plugins?.value)
+  const [data, seo] = await Promise.all([
+    loadBlocksData(contenu.blocks, getBlockType, (bloc) => pluginBlockData(bloc, state)),
+    mediaMap([contenu.seoImage]),
+  ])
   return {
     page: contenu,
-    data: { ...data, pluginsActifs: actifs(plugins?.value) },
+    data: { ...data, pluginsActifs: activeIds(state) },
     image: seo[contenu.seoImage] ?? null,
   }
 }
 
-/** Extensions actives (identifiants). */
+/** Extensions actives (identifiants), d'après la valeur enregistrée. */
 export function actifs(pluginsValue) {
-  return Object.entries(pluginsValue?.enabled ?? {}).filter(([, on]) => on).map(([id]) => id)
+  return activeIds(pluginsState(pluginsValue))
 }
 
 /** Page publique par son adresse. */

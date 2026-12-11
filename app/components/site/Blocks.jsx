@@ -4,6 +4,7 @@ import { telHref } from '~/content/fields.js'
 import { slugify } from '~/content/slug.js'
 import { imageProps, mediaUrl } from '~/lib/format.js'
 import { RichText } from '~/components/RichText.jsx'
+import { PluginBoundary } from '~/components/PluginBoundary.jsx'
 import { ArticleCard } from './Article.jsx'
 import { DogCard } from './Dog.jsx'
 import { useSite } from './SiteLayout.jsx'
@@ -192,7 +193,7 @@ function Bloc({ bloc, data }) {
   const def = getBlockType(bloc.type)
   if (def?.Render && (!def.plugin || data.pluginsActifs?.includes(def.plugin))) {
     const Render = def.Render
-    return <Render bloc={bloc} data={data} />
+    return <PluginBoundary id={def.plugin}><Render bloc={bloc} data={data.vivants[bloc.id]} medias={data.medias} /></PluginBoundary>
   }
   return null
 }

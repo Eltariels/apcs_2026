@@ -5,8 +5,6 @@ import { bumpCacheVersion } from './cache.server.js'
 import { diff } from './diff.js'
 import { emptyValues } from '../content/fields.js'
 import { SITE_SETTINGS } from '../content/settings.js'
-import { withMenuDefaults } from '../content/menus.js'
-import { mediaMap } from './public.server.js'
 
 // Réglages enregistrés dans la table « settings » (une ligne JSON par groupe : site, menus…).
 
@@ -64,17 +62,6 @@ export async function saveSettings(request, user, key, values, { expectedUpdated
 function resumer({ avant, apres }) {
   const court = (v) => (v == null || v === '' ? '(vide)' : typeof v === 'object' ? '(modifié)' : String(v).slice(0, 200))
   return { avant: court(avant), apres: court(apres) }
-}
-
-/**
- * Tout ce dont la mise en page du site a besoin (réglages, menus, logo), en deux requêtes au plus.
- * @returns {Promise<import('../components/site/SiteLayout.jsx').Chrome>}
- */
-export async function getSiteChrome() {
-  const lus = await readSettings(['site', 'menus'])
-  const site = withSiteDefaults(lus.site?.value)
-  const logo = site.logo ? (await mediaMap([site.logo]))[site.logo] ?? null : null
-  return { site, menus: withMenuDefaults(lus.menus?.value), logo }
 }
 
 /** Identifiant de la page choisie comme page d'accueil (ou null). */

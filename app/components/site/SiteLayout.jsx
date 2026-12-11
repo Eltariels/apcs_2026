@@ -2,12 +2,15 @@ import { createContext, useContext } from 'react'
 import { NavLink } from 'react-router'
 import { telHref } from '~/content/fields.js'
 import { imageProps } from '~/lib/format.js'
+import { getPlugin } from '~/plugins/registry.js'
+import { PluginBoundary } from '~/components/PluginBoundary.jsx'
 
 // Mise en page PROVISOIRE du site public.
 // Elle sera remplacée par la maquette choisie par l'association ;
 // les contenus, les coordonnées et les menus, eux, viennent déjà du CMS.
 
-/** @typedef {{ site: Record<string, any>, menus: Record<string, { label: string, url: string }[]>, logo?: any, extras?: any }} Chrome */
+/** @typedef {{ site: Record<string, any>, menus: Record<string, { label: string, url: string }[]>, logo?: any,
+ *   extras?: { actifs: string[], slots: Record<string, { config: any, data: any }> } }} Chrome */
 
 const SiteContext = createContext(/** @type {Chrome | null} */ (null))
 
@@ -31,6 +34,16 @@ export function Telephone({ numero, className = '' }) {
   return <a href={telHref(numero)} className={className}>{numero}</a>
 }
 
+/** Ce que les extensions actives ajoutent à un emplacement du site (« avantEntete », « piedDePage »). */
+function Emplacement({ extras, nom }) {
+  return (extras?.actifs ?? []).map((id) => {
+    const Comp = getPlugin(id)?.site?.[nom]
+    if (!Comp) return null
+    const slot = extras.slots?.[id] ?? { config: {}, data: null }
+    return <PluginBoundary key={id} id={id}><Comp config={slot.config} data={slot.data} /></PluginBoundary>
+  })
+}
+
 /** @param {{ chrome: Chrome, children: any }} props */
 export function SiteLayout({ chrome, children }) {
   const { site, menus, logo, extras } = chrome
@@ -40,7 +53,7 @@ export function SiteLayout({ chrome, children }) {
         <a href="#contenu" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:font-bold">
           Aller au contenu
         </a>
-        {extras?.avantEntete}
+        <Emplacement extras={extras} nom="avantEntete" />
         {/* Bandeau téléphone : le moyen de contact principal, visible en permanence. */}
         <div className="bg-marine text-white">
           <p className="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-x-3 gap-y-1 px-5 py-2 text-lg sm:justify-end">
@@ -67,6 +80,7 @@ export function SiteLayout({ chrome, children }) {
 
         <main id="contenu" className="flex-1">{children}</main>
 
+        <Emplacement extras={extras} nom="piedDePage" />
         <footer className="border-t border-bordure bg-fond">
           <div className="mx-auto grid max-w-5xl gap-8 px-5 py-10 md:grid-cols-3">
             <div>

@@ -37,7 +37,7 @@ const MENU = [
     { to: '/admin/menus', label: 'Menus', permission: 'settings.manage' },
     { to: '/admin/reglages', label: 'Réglages', permission: 'settings.manage' },
     { to: '/admin/adresses', label: 'Adresses (URL)', permission: 'settings.manage' },
-    { label: 'Extensions et plugins', bientot: true },
+    { to: '/admin/extensions', label: 'Extensions et plugins', permission: 'plugins.manage' },
   ] },
   { titre: 'Administration', items: [
     { to: '/admin/comptes', label: 'Comptes', permission: 'users.manage', badge: 'enAttente' },

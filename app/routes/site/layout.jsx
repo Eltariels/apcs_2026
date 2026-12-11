@@ -1,5 +1,5 @@
 import { isRouteErrorResponse, Outlet, useRouteError, useRouteLoaderData } from 'react-router'
-import { getSiteChrome } from '~/lib/settings.server.js'
+import { getSiteChrome } from '~/lib/chrome.server.js'
 import { SiteLayout } from '~/components/site/SiteLayout.jsx'
 
 // Mise en page commune à toutes les pages publiques : réglages (téléphones…), menus, logo.

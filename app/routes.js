@@ -63,6 +63,7 @@ export default [
       route('reglages', 'routes/admin/reglages.jsx'),
       route('menus', 'routes/admin/menus.jsx'),
       route('adresses', 'routes/admin/adresses.jsx'),
+      route('extensions', 'routes/admin/extensions.jsx'),
       route('*', 'routes/site/introuvable.jsx', { id: 'admin-introuvable' }),
     ]),
   ]),
