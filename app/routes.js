@@ -12,6 +12,8 @@ export default [
     route('nos-adoptes', 'routes/site/chiens.jsx', { id: 'chiens-adoptes' }),
     route('ils-nous-ont-quittes', 'routes/site/chiens.jsx', { id: 'chiens-disparus' }),
     route('chiens/:slug', 'routes/site/chien.jsx'),
+    // Pages créées dans l'admin (/qui-sommes-nous…).
+    route(':slug', 'routes/site/page.jsx'),
     // Toute autre adresse : « page introuvable », dans la mise en page du site.
     route('*', 'routes/site/introuvable.jsx', { id: 'site-introuvable' }),
   ]),
@@ -39,6 +41,8 @@ export default [
       route('actualites/:id', 'routes/admin/contenu.jsx', { id: 'admin-actualite' }),
       route('chiens', 'routes/admin/contenus.jsx', { id: 'admin-chiens' }),
       route('chiens/:id', 'routes/admin/contenu.jsx', { id: 'admin-chien' }),
+      route('pages', 'routes/admin/contenus.jsx', { id: 'admin-pages' }),
+      route('pages/:id', 'routes/admin/contenu.jsx', { id: 'admin-page' }),
 
       route('medias', 'routes/admin/medias.jsx'),
       route('medias/envoyer', 'routes/admin/medias-envoyer.js'),

@@ -8,7 +8,7 @@ import { ARTICLE_CATEGORIES } from './categories.js'
  * @typedef {import('./fields.js').FieldDef} FieldDef
  * @typedef {{ id: string, label: string, singulier: string, nouveau: string, feminin?: boolean,
  *   admin: string, public: string, fields: FieldDef[],
- *   listField?: string, thumbField?: string, quickFields?: string[], summaryField?: string,
+ *   listField?: string, thumbField?: string, quickFields?: string[], summaryField?: string, reservedSlugs?: string[],
  *   beforeSave?: (content: Record<string, any>, now?: number) => Record<string, any> }} ContentType
  *
  * - listField    : champ « liste déroulante » affiché et filtrable dans la liste de l'admin
@@ -16,6 +16,7 @@ import { ARTICLE_CATEGORIES } from './categories.js'
  * - quickFields  : champs modifiables en un clic depuis la liste (sans ouvrir la fiche)
  * - summaryField : champ texte utilisé comme résumé (cartes, Google)
  * - beforeSave   : règle automatique appliquée avant chaque enregistrement
+ * - reservedSlugs : adresses interdites (déjà prises par une rubrique du site)
  */
 
 export { ARTICLE_CATEGORIES }
@@ -83,6 +84,29 @@ export const CONTENT_TYPES = {
       { name: 'body', type: 'richtext', label: 'Son histoire', section: 'Son histoire' },
     ],
   },
+}
+
+/** Adresses déjà utilisées par le site : une page ne peut pas les prendre. */
+export const RESERVED_SLUGS = ['admin', 'media', 'assets', 'adopter', 'nos-adoptes', 'ils-nous-ont-quittes', 'chiens',
+  'actualites', 'sitemap.xml', 'robots.txt', 'favicon.ico', 'apercu', 'connexion', 'recherche']
+
+CONTENT_TYPES.page = {
+  id: 'page',
+  label: 'Pages',
+  singulier: 'page',
+  nouveau: 'Nouvelle page',
+  feminin: true,
+  admin: '/admin/pages',
+  public: '',
+  summaryField: 'intro',
+  reservedSlugs: RESERVED_SLUGS,
+  fields: [
+    { name: 'title', type: 'text', label: 'Titre de la page', required: true, max: 120 },
+    { name: 'intro', type: 'textarea', label: 'Introduction', max: 300,
+      hint: 'Une ou deux phrases sous le titre, en plus gros. Facultatif.' },
+    { name: 'hideTitle', type: 'boolean', label: 'Ne pas afficher le grand titre (utile pour la page d’accueil)' },
+    { name: 'blocks', type: 'blocks', label: 'Contenu de la page', required: true, section: 'Contenu de la page' },
+  ],
 }
 
 /** Champs « Référencement Google », communs à tous les types. */

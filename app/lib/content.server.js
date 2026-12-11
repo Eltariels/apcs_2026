@@ -147,6 +147,9 @@ export async function saveEntry(request, user, entryId, { intent, version, conte
     const manquants = missingRequired(type, enLigne)
     if (Object.keys(manquants).length) return { error: 'Complétez les champs obligatoires avant de publier.', errors: manquants }
     slug = enLigne.slug || slugify(enLigne.title) || entry.id.slice(0, 8)
+    if (type.reservedSlugs?.includes(slug)) {
+      return { error: `L’adresse « ${slug} » est réservée par le site. Choisissez-en une autre.`, errors: { slug: 'Adresse réservée.' } }
+    }
     const pris = await db.select({ id: schema.entries.id, title: schema.entries.title }).from(schema.entries)
       .where(and(eq(schema.entries.type, type.id), eq(schema.entries.slug, slug), ne(schema.entries.id, entry.id))).get()
     if (pris) return { error: `L’adresse « ${slug} » est déjà utilisée par « ${pris.title} ». Modifiez l’adresse.`, errors: { slug: 'Adresse déjà utilisée.' } }

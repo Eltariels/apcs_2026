@@ -6,6 +6,7 @@ import { getDb, schema } from '~/lib/db.server.js'
 import { assertSameOrigin } from '~/lib/request.server.js'
 import { canEdit, createEntry, saveEntry, setQuickField, trashEntries } from '~/lib/content.server.js'
 import { mediaMap } from '~/lib/public.server.js'
+import { getHomePageId } from '~/lib/settings.server.js'
 import { can } from '~/lib/permissions.js'
 import { STATUS_LABELS, getField, serializableType, typeFromAdminUrl } from '~/content/types.js'
 import { focalPosition, mediaUrl } from '~/lib/format.js'
@@ -67,13 +68,14 @@ export async function loader({ request, context }) {
   compteurs.corbeille = corbeille[0]?.n ?? 0
   const n = total[0]?.n ?? 0
   const vignettes = await mediaMap(items.map((e) => e.vignette))
+  const accueil = type.id === 'page' ? await getHomePageId() : null
 
   return {
     type: serializableType(type), statut, q, page, valeurFiltre, pages: Math.max(1, Math.ceil(n / PAR_PAGE)), compteurs,
     items: items.map((e) => {
       const m = vignettes[e.vignette]
       return {
-        ...e, modifiable: canEdit(user, e),
+        ...e, modifiable: canEdit(user, e), accueil: e.id === accueil,
         vignette: m ? { keyThumb: m.keyThumb, focalX: m.focalX, focalY: m.focalY } : null,
         // Modifier en un clic une fiche en ligne est réservé à ceux qui peuvent publier.
         rapide: canEdit(user, e) && (!e.data || can(user, 'content.publish')),
@@ -254,6 +256,7 @@ export default function Contenus({ loaderData, actionData }) {
                           {e.modifiable && !corbeille
                             ? <Link to={`${type.admin}/${e.id}`} className="font-bold text-marine underline-offset-4 hover:underline">{e.title || 'Sans titre'}</Link>
                             : <span className="font-bold">{e.title || 'Sans titre'}</span>}
+                          {e.accueil && <span className="ml-2 rounded-full bg-succes-fond px-2.5 py-0.5 text-sm font-bold text-succes">Page d’accueil</span>}
                           {!!e.draft && !!e.data && <span className="block text-sm font-semibold text-alerte">modifications non publiées</span>}
                           <span className="block text-sm text-discret">par {e.authorName ?? '—'}</span>
                         </div>

@@ -76,3 +76,9 @@ export async function getSiteChrome() {
   const logo = site.logo ? (await mediaMap([site.logo]))[site.logo] ?? null : null
   return { site, menus: withMenuDefaults(lus.menus?.value), logo }
 }
+
+/** Identifiant de la page choisie comme page d'accueil (ou null). */
+export async function getHomePageId() {
+  const { accueil } = await readSettings(['accueil'])
+  return typeof accueil?.value?.pageId === 'string' ? accueil.value.pageId : null
+}

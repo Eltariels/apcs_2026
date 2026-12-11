@@ -36,7 +36,8 @@ export function dogInfos(d) {
 }
 
 /** Carte d'un chien dans une liste. */
-export function DogCard({ dog, media, href }) {
+export function DogCard({ dog, media, href, niveau = 2 }) {
+  const Titre = `h${niveau}`
   return (
     <article className="flex flex-col overflow-hidden rounded-2xl border-2 border-bordure bg-white">
       <div className="relative">
@@ -46,7 +47,7 @@ export function DogCard({ dog, media, href }) {
         <DogBadge status={dog.dogStatus} className="absolute top-3 left-3" />
       </div>
       <div className="flex flex-1 flex-col gap-2 p-5">
-        <h2 className="text-2xl font-extrabold text-marine">{dog.title}</h2>
+        <Titre className="text-2xl font-extrabold text-marine">{dog.title}</Titre>
         <p className="text-lg">{dogInfos(dog)}</p>
         {dog.location && <p className="text-discret">Se trouve : {dog.location}</p>}
         {dog.character && <p className="text-discret">{dog.character}</p>}

@@ -38,7 +38,8 @@ export function ArticleView({ article, medias, date, archive = false }) {
 }
 
 /** Carte dans la liste des actualités. */
-export function ArticleCard({ article, media, date, href }) {
+export function ArticleCard({ article, media, date, href, niveau = 2 }) {
+  const Titre = `h${niveau}`
   return (
     <article className="flex flex-col overflow-hidden rounded-2xl border border-bordure bg-white">
       {media
@@ -46,7 +47,7 @@ export function ArticleCard({ article, media, date, href }) {
         : <div className="aspect-[4/3] bg-ciel" aria-hidden="true" />}
       <div className="flex flex-1 flex-col gap-2 p-5">
         <p className="text-sm font-bold tracking-wide text-bleu uppercase">{categorie(article.category)}</p>
-        <h2 className="text-xl leading-snug font-extrabold text-marine">{article.title}</h2>
+        <Titre className="text-xl leading-snug font-extrabold text-marine">{article.title}</Titre>
         {date && <p className="text-sm text-discret">{dateLongue(date)}</p>}
         <p className="text-discret">{resume(article, 160)}</p>
         <a href={href} className="mt-auto pt-2 font-bold text-bleu underline underline-offset-4">Lire l’article<span className="sr-only"> : {article.title}</span></a>

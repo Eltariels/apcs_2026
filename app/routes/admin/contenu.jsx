@@ -5,6 +5,8 @@ import { currentUser } from '~/lib/auth.server.js'
 import { getDb, schema } from '~/lib/db.server.js'
 import { assertSameOrigin } from '~/lib/request.server.js'
 import { canEdit, createEntry, parseContent, restoreRevision, saveEntry, trashEntries } from '~/lib/content.server.js'
+import { actifs, setHomePage } from '~/lib/pages.server.js'
+import { getHomePageId, readSettings } from '~/lib/settings.server.js'
 import { can } from '~/lib/permissions.js'
 import { SEO_FIELDS, serializableType, typeFromAdminUrl } from '~/content/types.js'
 import { slugify } from '~/content/slug.js'
@@ -44,7 +46,10 @@ export async function loader({ request, params, context }) {
       .from(schema.revisions).where(eq(schema.revisions.entryId, entry.id)).orderBy(desc(schema.revisions.createdAt)).limit(15),
   ])
   const noms = Object.fromEntries(personnes.map((p) => [p.id, p.name]))
+  const avecBlocs = type.fields.some((f) => f.type === 'blocks')
   return {
+    estAccueil: type.id === 'page' ? (await getHomePageId()) === entry.id : false,
+    pluginsActifs: avecBlocs ? actifs((await readSettings(['plugins'])).plugins?.value) : [],
     type: serializableType(type),
     entry: {
       id: entry.id, status: entry.status, slug: entry.slug, version: entry.version,
@@ -55,7 +60,8 @@ export async function loader({ request, params, context }) {
     contenu,
     medias: Object.fromEntries(medias.map((m) => [m.id, m])),
     versions,
-    droits: { publier: can(user, 'content.publish'), supprimer: can(user, 'content.delete'), creer: can(user, 'content.create'), envoyer: can(user, 'media.upload') },
+    droits: { publier: can(user, 'content.publish'), supprimer: can(user, 'content.delete'), creer: can(user, 'content.create'),
+      envoyer: can(user, 'media.upload'), reglages: can(user, 'settings.manage') },
   }
 }
 
@@ -79,6 +85,12 @@ export async function action({ request, params, context }) {
     const r = await trashEntries(request, user, [id], 'trash')
     if (r.error) return data(r, { status: 400 })
     throw redirect(type.admin)
+  }
+  if (intent === 'set_home' || intent === 'unset_home') {
+    if (type.id !== 'page' || !can(user, 'settings.manage')) return data({ error: 'Action impossible.' }, { status: 403 })
+    const page = await getDb().select().from(schema.entries).where(eq(schema.entries.id, id)).get()
+    if (!page || page.deletedAt) return data({ error: 'Page introuvable.' }, { status: 404 })
+    return setHomePage(request, user, page, intent === 'set_home')
   }
   if (intent.startsWith('restore_revision:')) {
     const r = await restoreRevision(request, user, id, intent.split(':')[1])
@@ -117,7 +129,7 @@ function heure(ms) {
 }
 
 export default function Contenu({ loaderData, actionData }) {
-  const { type, entry, contenu, medias, versions, droits } = loaderData
+  const { type, entry, contenu, medias, versions, droits, estAccueil, pluginsActifs } = loaderData
   const navigation = useNavigation()
   const busy = navigation.state === 'submitting'
   const autosave = useFetcher()
@@ -181,7 +193,8 @@ export default function Contenu({ loaderData, actionData }) {
       </div>
     )
     if (f.type === 'blocks') return (
-      <BlocksEditor key={f.name} name={f.name} label={f.label} value={contenu[f.name] ?? []} medias={medias} error={e[f.name]} peutEnvoyer={droits.envoyer} />
+      <BlocksEditor key={f.name} name={f.name} label={f.label} value={contenu[f.name] ?? []} medias={medias} error={e[f.name]}
+        peutEnvoyer={droits.envoyer} pluginsActifs={pluginsActifs} />
     )
     return (
       <Champ key={f.name} f={f} name={f.name} value={contenu[f.name]} medias={medias} error={e[f.name]} peutEnvoyer={droits.envoyer}
@@ -314,6 +327,18 @@ export default function Contenu({ loaderData, actionData }) {
               </div>
             )}
           </Card>
+
+          {type.id === 'page' && (droits.reglages || estAccueil) && (
+            <Card className="flex flex-col gap-3">
+              <h2 className="text-lg font-extrabold text-marine">Page d’accueil</h2>
+              {estAccueil
+                ? <p className="font-semibold text-succes">C’est la page d’accueil du site{entry.enLigne ? '' : ' (pas encore en ligne)'}.</p>
+                : <p className="text-sm text-discret">La page affichée quand on arrive sur le site.</p>}
+              {droits.reglages && (estAccueil
+                ? <Button name="intent" value="unset_home" variant="discret" disabled={busy}>Ne plus l’utiliser comme accueil</Button>
+                : <Button name="intent" value="set_home" variant="secondaire" disabled={busy}>En faire la page d’accueil</Button>)}
+            </Card>
+          )}
 
           <Card className="flex flex-col gap-3">
             <h2 className="text-lg font-extrabold text-marine">Historique des versions</h2>

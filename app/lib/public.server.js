@@ -99,3 +99,44 @@ export async function mediaMap(ids) {
     .where(and(inArray(schema.media.id, uniques), isNull(schema.media.deletedAt))).all()
   return Object.fromEntries(rows.map((m) => [m.id, m]))
 }
+
+/** Situations de chiens affichées par le bloc « Liste de chiens ». */
+const BLOC_CHIENS = {
+  adopter: { situations: ['sos', 'adoption', 'retraite', 'reserve'], tri: 'urgence', lien: '/adopter' },
+  sos: { situations: ['sos'], tri: 'urgence', lien: '/adopter' },
+  retraite: { situations: ['retraite'], tri: 'urgence', lien: '/adopter' },
+  adoptes: { situations: ['adopte'], tri: 'adoption', lien: '/nos-adoptes' },
+}
+
+/**
+ * Données nécessaires à l'affichage d'une liste de blocs :
+ * images, et contenus des blocs « vivants » (liste de chiens, dernières actualités).
+ * @param {any[]} blocks
+ * @param {(id: string) => any} getBlockType
+ */
+export async function loadBlocksData(blocks, getBlockType) {
+  const liste = Array.isArray(blocks) ? blocks : []
+  const ids = []
+  for (const b of liste) {
+    const def = getBlockType(b.type)
+    for (const f of def?.fields ?? []) {
+      if (f.type === 'image') ids.push(b[f.name])
+      if (f.type === 'gallery') ids.push(...(b[f.name] ?? []))
+    }
+  }
+  /** @type {Record<string, any>} */
+  const vivants = {}
+  await Promise.all(liste.map(async (b) => {
+    if (b.type === 'chiens') {
+      const conf = BLOC_CHIENS[b.which] ?? BLOC_CHIENS.adopter
+      const r = await listDogs({ situations: conf.situations, tri: conf.tri, parPage: Number(b.count) || 6 })
+      vivants[b.id] = { items: r.items, total: r.total, lien: conf.lien }
+      ids.push(...r.items.map((i) => i.data?.cover))
+    } else if (b.type === 'actualites') {
+      const r = await listLive({ type: 'article', parPage: Number(b.count) || 3, categorie: b.category || null })
+      vivants[b.id] = { items: r.items, total: r.total }
+      ids.push(...r.items.map((i) => i.data?.cover))
+    }
+  }))
+  return { medias: await mediaMap(ids), vivants }
+}

@@ -43,6 +43,7 @@ export const ACTION_LABELS = {
   'entry.restore': 'Contenu restauré',
   'entry.delete': 'Contenu supprimé définitivement',
   'settings.update': 'Réglages modifiés',
+  'settings.home': 'Page d’accueil choisie',
   'system.cleanup': 'Nettoyage automatique',
   'system.backup': 'Sauvegarde',
   'system.backup_download': 'Sauvegarde téléchargée',

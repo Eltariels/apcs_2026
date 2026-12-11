@@ -30,7 +30,7 @@ const MENU = [
   { titre: 'Contenus', items: [
     { to: '/admin/chiens', label: 'Chiens' },
     { to: '/admin/actualites', label: 'Actualités' },
-    { label: 'Pages', bientot: true },
+    { to: '/admin/pages', label: 'Pages' },
     { to: '/admin/medias', label: 'Médiathèque' },
   ] },
   { titre: 'Site', items: [
