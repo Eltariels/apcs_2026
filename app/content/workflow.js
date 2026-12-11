@@ -7,11 +7,18 @@
 //      └──(publier)─────────────────────────────────────►   ▲  ◄──(désarchiver)──┘
 //
 // On travaille toujours sur `draft` (copie de travail) ; publier recopie `draft` dans `data`.
+//
+// « nouveau » : contenu qui vient d'être ouvert avec « + Nouveau… » et jamais enregistré.
+// Il n'apparaît nulle part ; le premier enregistrement en fait un vrai brouillon.
+// S'il est abandonné (bouton Retour), il est supprimé automatiquement au bout de 24 h.
 
 /**
  * @typedef {{ status: string, data: any, draft: any, publishAt: number|null, publishedAt: number|null, archivedAt: number|null }} EntryState
  * @typedef {'save'|'autosave'|'submit'|'publish'|'schedule'|'unpublish'|'archive'|'unarchive'|'discard'} Intent
  */
+
+/** Statut d'un contenu créé mais jamais enregistré (invisible dans les listes). */
+export const NOUVEAU = 'nouveau'
 
 /** Intentions qui demandent la permission « Publier ». */
 export const PUBLISH_INTENTS = new Set(['publish', 'schedule', 'unpublish', 'archive', 'unarchive'])
@@ -35,10 +42,10 @@ export function transition(entry, intent, { content, now, publishAt = null, canP
   switch (intent) {
     case 'save':
     case 'autosave':
-      return { patch: { draft: working } }
+      return { patch: entry.status === NOUVEAU ? { draft: working, status: 'draft' } : { draft: working } }
 
     case 'submit':
-      if (!['draft', 'pending'].includes(entry.status)) return { error: 'Seul un brouillon peut être envoyé en relecture.' }
+      if (![NOUVEAU, 'draft', 'pending'].includes(entry.status)) return { error: 'Seul un brouillon peut être envoyé en relecture.' }
       return { patch: { draft: working, status: 'pending' } }
 
     case 'publish':

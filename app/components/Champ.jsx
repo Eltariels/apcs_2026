@@ -109,7 +109,7 @@ export function ChampsSection({ champs, rendre }) {
   const autres = champs.filter((f) => f.type !== 'boolean')
   return (
     <>
-      {cases.length > 0 && <div className="grid gap-3 sm:grid-cols-2">{cases.map((f) => <div key={f.name}>{rendre(f)}</div>)}</div>}
+      {cases.length > 0 && <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))]">{cases.map((f) => <div key={f.name}>{rendre(f)}</div>)}</div>}
       {autres.map((f) => <div key={f.name}>{rendre(f)}</div>)}
     </>
   )

@@ -75,16 +75,17 @@ export default function Journal({ loaderData }) {
       <PageHeader title="Journal d’activité" description={`${total} action${total > 1 ? 's' : ''} enregistrée${total > 1 ? 's' : ''}`} />
 
       <Card className="mb-6">
-        <Form method="get" className="grid gap-4 md:grid-cols-[1fr_1fr_auto_auto_auto] md:items-end">
-          <Select label="Compte" name="compte" defaultValue={params.get('compte') ?? ''}
+        {/* Les filtres passent à la ligne selon la largeur de l'écran. */}
+        <Form method="get" className="flex flex-wrap items-end gap-4">
+          <Select label="Compte" name="compte" className="flex-1 basis-52" defaultValue={params.get('compte') ?? ''}
             options={[{ value: '', label: 'Tous les comptes' }, { value: 'anonyme', label: 'Non connecté' }, ...comptes.map((c) => ({ value: c.id, label: c.name }))]} />
-          <Select label="Action" name="action" defaultValue={params.get('action') ?? ''}
+          <Select label="Action" name="action" className="flex-[2] basis-64" defaultValue={params.get('action') ?? ''}
             options={[{ value: '', label: 'Toutes les actions' }, ...Object.entries(ACTION_LABELS).map(([value, label]) => ({ value, label }))]} />
-          <label className="flex flex-col gap-1.5 font-bold">Du
-            <input type="date" name="du" defaultValue={params.get('du') ?? ''} className="min-h-12 rounded-xl border-2 border-bordure bg-white px-3 font-normal" />
+          <label className="flex min-w-0 flex-1 basis-40 flex-col gap-1.5 font-bold">Du
+            <input type="date" name="du" defaultValue={params.get('du') ?? ''} className="min-h-12 w-full rounded-xl border-2 border-bordure bg-white px-3 font-normal" />
           </label>
-          <label className="flex flex-col gap-1.5 font-bold">Au
-            <input type="date" name="au" defaultValue={params.get('au') ?? ''} className="min-h-12 rounded-xl border-2 border-bordure bg-white px-3 font-normal" />
+          <label className="flex min-w-0 flex-1 basis-40 flex-col gap-1.5 font-bold">Au
+            <input type="date" name="au" defaultValue={params.get('au') ?? ''} className="min-h-12 w-full rounded-xl border-2 border-bordure bg-white px-3 font-normal" />
           </label>
           <div className="flex gap-2"><Button type="submit">Filtrer</Button><Link to="?" className="inline-flex min-h-12 items-center px-2 font-bold text-bleu underline underline-offset-4">Effacer</Link></div>
         </Form>

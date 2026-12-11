@@ -35,7 +35,7 @@ export default function Sauvegardes({ loaderData, actionData }) {
         <Form method="post"><Button name="intent" value="backup" disabled={busy}>{busy ? 'Sauvegarde…' : 'Sauvegarder maintenant'}</Button></Form>
       </PageHeader>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <Card className="overflow-x-auto p-0">
           {sauvegardes.length === 0 ? <p className="p-6 text-discret">Aucune sauvegarde pour l’instant.</p> : (
             <table className="w-full text-left">

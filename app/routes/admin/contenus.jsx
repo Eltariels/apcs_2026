@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { data, Form, Link, redirect, useFetcher, useNavigation, useSearchParams } from 'react-router'
 import { and, count, desc, eq, inArray, isNotNull, isNull, like, ne, sql } from 'drizzle-orm'
+import { NOUVEAU } from '~/content/workflow.js'
+import { Onglets } from '~/components/Onglets.jsx'
 import { currentUser } from '~/lib/auth.server.js'
 import { getDb, schema } from '~/lib/db.server.js'
 import { assertSameOrigin } from '~/lib/request.server.js'
@@ -37,7 +39,7 @@ export async function loader({ request, context }) {
   const listField = type.listField ? getField(type, type.listField) : null
   const valeurFiltre = listField?.options?.some((o) => o.value === p.get('f')) ? p.get('f') : ''
 
-  const conds = [eq(schema.entries.type, type.id)]
+  const conds = [eq(schema.entries.type, type.id), ne(schema.entries.status, NOUVEAU)]
   if (statut === 'corbeille') conds.push(isNotNull(schema.entries.deletedAt))
   else {
     conds.push(isNull(schema.entries.deletedAt))
@@ -60,7 +62,7 @@ export async function loader({ request, context }) {
       .where(and(...conds)).orderBy(desc(schema.entries.updatedAt)).limit(PAR_PAGE).offset((page - 1) * PAR_PAGE),
     db.select({ n: count() }).from(schema.entries).where(and(...conds)),
     db.select({ status: schema.entries.status, n: count() }).from(schema.entries)
-      .where(and(eq(schema.entries.type, type.id), isNull(schema.entries.deletedAt))).groupBy(schema.entries.status),
+      .where(and(eq(schema.entries.type, type.id), isNull(schema.entries.deletedAt), ne(schema.entries.status, NOUVEAU))).groupBy(schema.entries.status),
     db.select({ n: count() }).from(schema.entries).where(and(eq(schema.entries.type, type.id), isNotNull(schema.entries.deletedAt))),
   ])
   const compteurs = Object.fromEntries(parStatut.map((r) => [r.status, r.n]))
@@ -172,14 +174,10 @@ export default function Contenus({ loaderData, actionData }) {
         )}
       </PageHeader>
 
-      <nav aria-label="Filtrer par statut de publication" className="mb-4 flex flex-wrap gap-2">
-        {FILTRES.map(([v, l]) => (
-          <Link key={v} to={lien({ statut: v, page: '' })} aria-current={statut === v ? 'page' : undefined}
-            className={`min-h-11 rounded-full px-4 py-2.5 font-bold no-underline ${statut === v ? 'bg-marine text-white' : 'border-2 border-bordure bg-white text-marine'}`}>
-            {l} <span className="font-semibold opacity-75">({compteurs[v] ?? 0})</span>
-          </Link>
-        ))}
-      </nav>
+      <Onglets label="Filtrer par statut de publication" items={FILTRES.map(([v, l]) => ({
+        to: lien({ statut: v, page: '' }), actif: statut === v,
+        label: <>{l} <span className="font-semibold opacity-75">({compteurs[v] ?? 0})</span></>,
+      }))} />
 
       <div className="mb-5 flex flex-wrap items-end gap-x-6 gap-y-3">
         <Form method="get" className="flex flex-wrap items-end gap-3">
@@ -238,6 +236,7 @@ export default function Contenus({ loaderData, actionData }) {
                   {listField && <th className="px-4 py-3">{listField.label}</th>}
                   <th className="px-4 py-3">Publication</th>
                   <th className="px-4 py-3">Date</th>
+                  <th className="px-4 py-3"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-bordure">
@@ -254,7 +253,7 @@ export default function Contenus({ loaderData, actionData }) {
                           : <span className="size-14 flex-none rounded-lg bg-fond" aria-hidden="true" />)}
                         <div className="min-w-0">
                           {e.modifiable && !corbeille
-                            ? <Link to={`${type.admin}/${e.id}`} className="font-bold text-marine underline-offset-4 hover:underline">{e.title || 'Sans titre'}</Link>
+                            ? <Link to={`${type.admin}/${e.id}`} className="font-bold text-marine underline underline-offset-4">{e.title || 'Sans titre'}</Link>
                             : <span className="font-bold">{e.title || 'Sans titre'}</span>}
                           {e.accueil && <span className="ml-2 rounded-full bg-succes-fond px-2.5 py-0.5 text-sm font-bold text-succes">Page d’accueil</span>}
                           {!!e.draft && !!e.data && <span className="block text-sm font-semibold text-alerte">modifications non publiées</span>}
@@ -272,6 +271,13 @@ export default function Contenus({ loaderData, actionData }) {
                       {e.status === 'scheduled' ? <>Prévu le {formatDate(e.publishAt)}</>
                         : e.publishedAt ? <>En ligne depuis le {formatDate(e.publishedAt, false)}</>
                         : <>Modifié le {formatDate(e.updatedAt)}</>}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {e.modifiable && !corbeille && (
+                        <Link to={`${type.admin}/${e.id}`} className="inline-flex min-h-11 items-center rounded-full border-2 border-marine px-4 font-bold whitespace-nowrap text-marine no-underline hover:bg-ciel">
+                          Modifier<span className="sr-only"> {e.title || 'Sans titre'}</span>
+                        </Link>
+                      )}
                     </td>
                   </tr>
                 ))}

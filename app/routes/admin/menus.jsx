@@ -114,13 +114,13 @@ function EditeurMenus({ initial, destinations }) {
               const autre = !connues.has(lien.url)
               const n = i + 1
               return (
-                <li key={i} className="grid gap-3 rounded-xl border-2 border-bordure bg-white p-4 md:grid-cols-[1fr_1.3fr_auto] md:items-start">
-                  <div className="flex flex-col gap-1.5">
+                <li key={i} className="grid gap-3 rounded-xl border-2 border-bordure bg-white p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] sm:items-start xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_auto]">
+                  <div className="flex min-w-0 flex-col gap-1.5">
                     <label htmlFor={`${m.id}-${i}-label`} className="font-bold">Texte du lien {n}</label>
                     <input id={`${m.id}-${i}-label`} value={lien.label} maxLength={40} onChange={(e) => changer(m.id, i, 'label', e.target.value)}
-                      className="min-h-12 rounded-xl border-2 border-bordure px-4 text-lg" />
+                      className="min-h-12 w-full min-w-0 rounded-xl border-2 border-bordure px-4 text-lg" />
                   </div>
-                  <div className="flex flex-col gap-1.5">
+                  <div className="flex min-w-0 flex-col gap-1.5">
                     <label htmlFor={`${m.id}-${i}-dest`} className="font-bold">Destination</label>
                     <select id={`${m.id}-${i}-dest`} value={autre ? '__autre' : lien.url}
                       onChange={(e) => {
@@ -128,7 +128,7 @@ function EditeurMenus({ initial, destinations }) {
                         const d = destinations.find((x) => x.url === v)
                         maj(m.id, (l) => l.map((x, j) => (j === i ? { label: x.label || d?.label || '', url: v === '__autre' ? '' : v } : x)))
                       }}
-                      className="min-h-12 rounded-xl border-2 border-bordure bg-white px-3 text-lg">
+                      className="min-h-12 w-full min-w-0 rounded-xl border-2 border-bordure bg-white px-3 text-lg">
                       {['Rubriques du site', 'Pages'].map((g) => (
                         <optgroup key={g} label={g}>
                           {destinations.filter((d) => d.groupe === g).map((d) => <option key={d.url} value={d.url}>{d.label}</option>)}
@@ -140,12 +140,12 @@ function EditeurMenus({ initial, destinations }) {
                       <>
                         <label htmlFor={`${m.id}-${i}-url`} className="sr-only">Adresse du lien {n}</label>
                         <input id={`${m.id}-${i}-url`} value={lien.url} placeholder="https://… ou 06 80 24 86 54" onChange={(e) => changer(m.id, i, 'url', e.target.value)}
-                          className="min-h-12 rounded-xl border-2 border-bordure px-4 text-lg" />
+                          className="min-h-12 w-full min-w-0 rounded-xl border-2 border-bordure px-4 text-lg" />
                         {lien.url.startsWith('/') && <p className="text-sm font-semibold text-alerte">Cette page n’est pas (ou plus) en ligne.</p>}
                       </>
                     )}
                   </div>
-                  <div className="flex gap-1 md:mt-8">
+                  <div className="flex gap-1 sm:col-span-2 sm:justify-end xl:col-span-1 xl:mt-8">
                     <button type="button" onClick={() => deplacer(m.id, i, -1)} disabled={i === 0} aria-label={`Monter le lien ${n}`}
                       className="min-h-12 min-w-12 rounded-lg font-bold text-marine hover:bg-ciel disabled:opacity-30">↑</button>
                     <button type="button" onClick={() => deplacer(m.id, i, 1)} disabled={i === menus[m.id].length - 1} aria-label={`Descendre le lien ${n}`}

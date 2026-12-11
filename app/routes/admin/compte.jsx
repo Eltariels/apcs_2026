@@ -138,7 +138,7 @@ export default function Compte({ loaderData, actionData }) {
         )}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <Card>
           <h2 className="mb-5 text-xl font-extrabold text-marine">Informations</h2>
           <Form method="post" ref={formRef} className="flex flex-col gap-5" noValidate>

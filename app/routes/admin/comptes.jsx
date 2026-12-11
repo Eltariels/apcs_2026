@@ -6,6 +6,7 @@ import { assertSameOrigin } from '~/lib/request.server.js'
 import { logActivity } from '~/lib/activity.server.js'
 import { USER_STATUS } from '~/lib/permissions.js'
 import { Alert, Button, Card, PageHeader, StatusBadge, formatDate } from '~/components/ui.jsx'
+import { Onglets } from '~/components/Onglets.jsx'
 import { useActionToast } from '~/components/Toast.jsx'
 
 export const meta = () => [{ title: 'Comptes · APCS' }]
@@ -65,16 +66,7 @@ export default function Comptes({ loaderData, actionData }) {
     <>
       <PageHeader title="Comptes" description="Les bénévoles qui ont accès au back-office." />
 
-      <nav aria-label="Filtrer par statut" className="mb-6 flex flex-wrap gap-2">
-        {FILTRES.map((f) => (
-          <Link
-            key={f.value}
-            to={f.value ? `?statut=${f.value}` : '?'}
-            aria-current={actif === f.value ? 'page' : undefined}
-            className={`min-h-11 rounded-full px-5 py-2.5 font-bold no-underline ${actif === f.value ? 'bg-marine text-white' : 'border-2 border-bordure bg-white text-marine'}`}
-          >{f.label}</Link>
-        ))}
-      </nav>
+      <Onglets label="Filtrer par statut" items={FILTRES.map((f) => ({ to: f.value ? `?statut=${f.value}` : '?', actif: actif === f.value, label: f.label }))} />
 
       {actionData?.error && <div className="mb-6"><Alert type="erreur">{actionData.error}</Alert></div>}
 

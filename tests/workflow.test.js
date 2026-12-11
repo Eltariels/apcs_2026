@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isLive, transition } from '../app/content/workflow.js'
+import { NOUVEAU, isLive, transition } from '../app/content/workflow.js'
 
 const NOW = 1_800_000_000_000
 const brouillon = { status: 'draft', data: null, draft: { title: 'A' }, publishAt: null, publishedAt: null, archivedAt: null }
@@ -60,5 +60,21 @@ describe('cycle de vie des contenus', () => {
     expect(isLive({ status: 'scheduled', publishAt: NOW - 1 }, NOW)).toBe(true)
     expect(isLive({ ...publie, deletedAt: NOW }, NOW)).toBe(false)
     expect(isLive(brouillon, NOW)).toBe(false)
+  })
+})
+
+describe('nouveau contenu jamais enregistré', () => {
+  const nouveau = { status: NOUVEAU, data: null, draft: { title: '' }, publishAt: null, publishedAt: null, archivedAt: null }
+  it('devient un brouillon au premier enregistrement (même automatique)', () => {
+    for (const intent of ['save', 'autosave']) {
+      expect(transition(nouveau, intent, { content: { title: 'Orton' }, now: 1, canPublish: true })).toEqual({ patch: { draft: { title: 'Orton' }, status: 'draft' } })
+    }
+  })
+  it('peut être publié ou envoyé en relecture directement', () => {
+    expect(transition(nouveau, 'publish', { content: { title: 'Orton' }, now: 5, canPublish: true }).patch.status).toBe('published')
+    expect(transition(nouveau, 'submit', { content: { title: 'Orton' }, now: 5, canPublish: false }).patch.status).toBe('pending')
+  })
+  it('un brouillon existant garde son statut', () => {
+    expect(transition({ ...nouveau, status: 'pending' }, 'save', { content: {}, now: 1, canPublish: true }).patch.status).toBeUndefined()
   })
 })

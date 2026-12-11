@@ -38,9 +38,10 @@ export function Field({ label, name, error, hint, className = '', ...props }) {
 export function Select({ label, name, options, className = '', ...props }) {
   const id = props.id ?? name
   return (
-    <div className={`flex flex-col gap-1.5 ${className}`}>
+    <div className={`flex min-w-0 flex-col gap-1.5 ${className}`}>
       {label && <label htmlFor={id} className="font-bold">{label}</label>}
-      <select id={id} name={name} className="min-h-12 rounded-xl border-2 border-bordure bg-white px-3 text-lg focus:border-bleu" {...props}>
+      {/* w-full + min-w-0 : une option très longue ne doit pas élargir la page sur téléphone. */}
+      <select id={id} name={name} className="min-h-12 w-full min-w-0 rounded-xl border-2 border-bordure bg-white px-3 text-lg focus:border-bleu" {...props}>
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
     </div>

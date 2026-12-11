@@ -11,6 +11,7 @@ import { can } from '~/lib/permissions.js'
 import { SEO_FIELDS, serializableType, typeFromAdminUrl } from '~/content/types.js'
 import { slugify } from '~/content/slug.js'
 import { imagesUsed } from '~/content/fields.js'
+import { NOUVEAU } from '~/content/workflow.js'
 import { getBlockType } from '~/content/blocks.js'
 import { docToText, truncate } from '~/content/richtext.js'
 import { msToParisLocal, parisLocalToMs } from '~/lib/dates.js'
@@ -52,7 +53,9 @@ export async function loader({ request, params, context }) {
     pluginsActifs: avecBlocs ? actifs((await readSettings(['plugins'])).plugins?.value) : [],
     type: serializableType(type),
     entry: {
-      id: entry.id, status: entry.status, slug: entry.slug, version: entry.version,
+      // Un contenu jamais enregistré s'affiche comme un brouillon (avec un message).
+      id: entry.id, status: entry.status === NOUVEAU ? 'draft' : entry.status, nouveau: entry.status === NOUVEAU,
+      slug: entry.slug, version: entry.version,
       publishAt: entry.publishAt, publishedAt: entry.publishedAt, archivedAt: entry.archivedAt,
       updatedAt: entry.updatedAt, enLigne: !!entry.data, modifsNonPubliees: !!entry.data && !!entry.draft,
       auteur: noms[entry.authorId] ?? '—', dernierEditeur: noms[entry.lastEditorId] ?? '—',
@@ -145,6 +148,10 @@ export default function Contenu({ loaderData, actionData }) {
   const champResume = type.summaryField
   const [seo, setSeo] = useState({ titre: contenu.seoTitle ?? '', desc: contenu.seoDescription ?? '', resume: (champResume && contenu[champResume]) || '' })
   const [programmer, setProgrammer] = useState(false)
+  const st = entry.status
+  const boutonPrincipal = droits.publier
+    ? (st === 'published' || st === 'archived' ? { intent: 'publish', label: 'Mettre à jour le site' } : { intent: 'publish', label: 'Publier maintenant' })
+    : (st === 'draft' || st === 'pending' ? { intent: 'submit', label: 'Envoyer en relecture' } : null)
 
   // Sauvegarde automatique toutes les 30 secondes s'il y a des modifications.
   useEffect(() => {
@@ -215,9 +222,15 @@ export default function Contenu({ loaderData, actionData }) {
           </Alert>
         )}
         {actionData?.error && <Alert type="erreur">{actionData.error}</Alert>}
+        {entry.nouveau && (
+          <Alert type="info">
+            {type.feminin ? 'Nouvelle' : 'Nouveau'} {type.singulier} : rien n’est gardé tant que vous n’avez pas cliqué sur
+            « Enregistrer le brouillon » ou « Publier maintenant ». Si vous revenez en arrière sans rien remplir, rien n’est créé.
+          </Alert>
+        )}
       </div>
 
-      <Form method="post" ref={formRef} noValidate className="grid gap-6 lg:grid-cols-[1fr_340px]">
+      <Form method="post" ref={formRef} noValidate className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <input type="hidden" name="version" value={version} />
 
         {/* Colonne principale : le contenu */}
@@ -265,9 +278,16 @@ export default function Contenu({ loaderData, actionData }) {
           </Card>
         </div>
 
+        {/* Écrans moyens et téléphones : les boutons principaux restent toujours à portée de main. */}
+        <div className="sticky bottom-0 z-20 -mx-6 flex flex-wrap items-center gap-2 border-t border-bordure bg-white/95 px-6 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] backdrop-blur xl:hidden">
+          {boutonPrincipal && <Button name="intent" value={boutonPrincipal.intent} disabled={busy} className="flex-1 sm:flex-none">{boutonPrincipal.label}</Button>}
+          <Button name="intent" value="save" variant="secondaire" disabled={busy} className="flex-1 sm:flex-none">Enregistrer le brouillon</Button>
+          <a href="#publication" className="ml-auto hidden font-bold text-bleu underline underline-offset-4 sm:inline">Autres options</a>
+        </div>
+
         {/* Colonne de droite : publication */}
-        <div className="flex flex-col gap-6 lg:sticky lg:top-4 lg:self-start">
-          <Card className="flex flex-col gap-4">
+        <div className="flex flex-col gap-6 xl:sticky xl:top-4 xl:self-start">
+          <Card id="publication" className="flex scroll-mt-4 flex-col gap-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xl font-extrabold text-marine">Publication</h2>
               <EntryStatus entry={entry} />
@@ -277,7 +297,7 @@ export default function Contenu({ loaderData, actionData }) {
               {s === 'published' && <p>Publié le {formatDate(entry.publishedAt)}</p>}
               {s === 'archived' && <p>Archivé le {formatDate(entry.archivedAt)}</p>}
               {s === 'pending' && <p>En attente de relecture par un éditeur.</p>}
-              <p>Dernière modification : {formatDate(entry.updatedAt)} par {entry.dernierEditeur}</p>
+              {!entry.nouveau && <p>Dernière modification : {formatDate(entry.updatedAt)} par {entry.dernierEditeur}</p>}
               {entry.modifsNonPubliees && <p className="mt-1 font-semibold text-alerte">Des modifications ne sont pas encore en ligne.</p>}
               <p className="mt-1" aria-live="polite">
                 {autosave.state !== 'idle' ? 'Enregistrement automatique…' : dernierAuto ? `Enregistré automatiquement à ${heure(dernierAuto)}.` : dirty ? 'Modifications non enregistrées.' : ''}
@@ -328,7 +348,7 @@ export default function Contenu({ loaderData, actionData }) {
             )}
           </Card>
 
-          {type.id === 'page' && (droits.reglages || estAccueil) && (
+          {type.id === 'page' && !entry.nouveau && (droits.reglages || estAccueil) && (
             <Card className="flex flex-col gap-3">
               <h2 className="text-lg font-extrabold text-marine">Page d’accueil</h2>
               {estAccueil
@@ -340,7 +360,7 @@ export default function Contenu({ loaderData, actionData }) {
             </Card>
           )}
 
-          <Card className="flex flex-col gap-3">
+          {!entry.nouveau && <Card className="flex flex-col gap-3">
             <h2 className="text-lg font-extrabold text-marine">Historique des versions</h2>
             {versions.length === 0 ? <p className="text-sm text-discret">Aucune version enregistrée pour l’instant.</p> : (
               <ul className="flex flex-col gap-2 text-sm">
@@ -356,9 +376,9 @@ export default function Contenu({ loaderData, actionData }) {
                 ))}
               </ul>
             )}
-          </Card>
+          </Card>}
 
-          <Card className="flex flex-col gap-2">
+          {!entry.nouveau && <Card className="flex flex-col gap-2">
             <p className="text-sm text-discret">Créé par {entry.auteur}</p>
             {droits.creer && <Button name="intent" value="duplicate" variant="secondaire" disabled={busy}>Dupliquer</Button>}
             {droits.supprimer && (
@@ -367,7 +387,7 @@ export default function Contenu({ loaderData, actionData }) {
                 Mettre à la corbeille
               </Button>
             )}
-          </Card>
+          </Card>}
         </div>
       </Form>
     </>

@@ -1,6 +1,7 @@
 import { Form, Link } from 'react-router'
-import { and, count, desc, eq, gt, gte, inArray, isNull } from 'drizzle-orm'
+import { and, count, desc, eq, gt, gte, inArray, isNull, ne } from 'drizzle-orm'
 import { currentUser } from '~/lib/auth.server.js'
+import { NOUVEAU } from '~/content/workflow.js'
 import { getDb, schema } from '~/lib/db.server.js'
 import { can } from '~/lib/permissions.js'
 import { countDogsBySituation } from '~/lib/public.server.js'
@@ -23,7 +24,7 @@ export async function loader({ context }) {
     db.select({ id: schema.entries.id, type: schema.entries.type, title: schema.entries.title, updatedAt: schema.entries.updatedAt }).from(schema.entries)
       .where(and(eq(schema.entries.status, 'pending'), pasSupprime)).orderBy(desc(schema.entries.updatedAt)).limit(5),
     db.select({ id: schema.entries.id, type: schema.entries.type, title: schema.entries.title, status: schema.entries.status, updatedAt: schema.entries.updatedAt }).from(schema.entries)
-      .where(and(eq(schema.entries.authorId, user.id), pasSupprime)).orderBy(desc(schema.entries.updatedAt)).limit(5),
+      .where(and(eq(schema.entries.authorId, user.id), pasSupprime, ne(schema.entries.status, NOUVEAU))).orderBy(desc(schema.entries.updatedAt)).limit(5),
     db.select({ n: count() }).from(schema.users),
     db.select({ n: count() }).from(schema.users).where(eq(schema.users.status, 'pending')),
     db.select().from(schema.activityLog).orderBy(desc(schema.activityLog.createdAt)).limit(8),

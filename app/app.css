@@ -37,3 +37,21 @@
   body { @apply bg-fond text-encre font-sans antialiased; }
   :focus-visible { outline: 3px solid var(--color-bleu); outline-offset: 2px; border-radius: 6px; }
 }
+
+/* Barre de chargement du back-office */
+@keyframes chargement {
+  0% { transform: translateX(-100%) scaleX(0.3); }
+  50% { transform: translateX(0) scaleX(0.6); }
+  100% { transform: translateX(100%) scaleX(0.3); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-\[chargement_1\.2s_ease-in-out_infinite\] { animation: none; }
+}
+
+/* Les zones qui défilent horizontalement (tableaux) doivent contenir aussi les textes
+   réservés aux lecteurs d'écran (.sr-only, en position absolue) : sinon la page entière
+   devient plus large que le téléphone. */
+.overflow-x-auto,
+.overflow-auto {
+  position: relative;
+}

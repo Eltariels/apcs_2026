@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
-import { and, desc, eq, isNull, like, or } from 'drizzle-orm'
+import { and, desc, eq, isNull, like, ne, or } from 'drizzle-orm'
 import { currentUser } from '~/lib/auth.server.js'
+import { NOUVEAU } from '~/content/workflow.js'
 import { getDb, schema } from '~/lib/db.server.js'
 import { can } from '~/lib/permissions.js'
 import { CONTENT_TYPES } from '~/content/types.js'
@@ -20,7 +21,7 @@ export async function loader({ request, context }) {
   const db = getDb()
   const [contenus, images, comptes] = await db.batch([
     db.select({ id: schema.entries.id, type: schema.entries.type, title: schema.entries.title, status: schema.entries.status, deletedAt: schema.entries.deletedAt })
-      .from(schema.entries).where(and(isNull(schema.entries.deletedAt), or(like(schema.entries.title, motif), like(schema.entries.draft, motif), like(schema.entries.data, motif))))
+      .from(schema.entries).where(and(isNull(schema.entries.deletedAt), ne(schema.entries.status, NOUVEAU), or(like(schema.entries.title, motif), like(schema.entries.draft, motif), like(schema.entries.data, motif))))
       .orderBy(desc(schema.entries.updatedAt)).limit(20),
     db.select().from(schema.media).where(and(isNull(schema.media.deletedAt), or(like(schema.media.title, motif), like(schema.media.alt, motif), like(schema.media.originalName, motif))))
       .orderBy(desc(schema.media.createdAt)).limit(12),

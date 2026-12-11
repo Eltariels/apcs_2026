@@ -10,6 +10,7 @@ import { CONTENT_TYPES } from '~/content/types.js'
 import { PAGES_FIXES } from '~/content/menus.js'
 import { useActionToast } from '~/components/Toast.jsx'
 import { Alert, Button, Card, PageHeader, formatDate } from '~/components/ui.jsx'
+import { Onglets } from '~/components/Onglets.jsx'
 
 // Adresses du site : redirections, adresses introuvables, liste de toutes les adresses.
 
@@ -100,15 +101,10 @@ export default function Adresses({ loaderData, actionData }) {
     <>
       <PageHeader title="Adresses (URL)" description="Les adresses des pages du site, et ce qu’il se passe quand une adresse n’existe plus." />
 
-      <nav aria-label="Rubriques" className="mb-6 flex flex-wrap gap-2">
-        {VUES.map((x) => (
-          <Link key={x.id} to={`?vue=${x.id}`} aria-current={vue === x.id ? 'page' : undefined}
-            className={`min-h-11 rounded-full px-4 py-2.5 font-bold no-underline ${vue === x.id ? 'bg-marine text-white' : 'border-2 border-bordure text-marine hover:border-marine'}`}>
-            {x.label}
-            {x.id === 'introuvables' && introuvables.length > 0 && <span className="ml-2 rounded-full bg-[#F5B83D] px-2 py-0.5 text-xs text-marine">{introuvables.length}</span>}
-          </Link>
-        ))}
-      </nav>
+      <Onglets label="Rubriques" items={VUES.map((x) => ({
+        to: `?vue=${x.id}`, actif: vue === x.id, label: x.label,
+        extra: x.id === 'introuvables' && introuvables.length > 0 && <span className="ml-1 rounded-full bg-[#F5B83D] px-2 py-0.5 text-xs text-marine">{introuvables.length}</span>,
+      }))} />
 
       {actionData?.error && <div className="mb-6"><Alert type="erreur">{actionData.error}</Alert></div>}
 

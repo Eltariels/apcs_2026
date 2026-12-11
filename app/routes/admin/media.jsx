@@ -159,7 +159,7 @@ export default function Media({ loaderData, actionData }) {
 
       {actionData?.error && <div className="mb-6"><Alert type="erreur">{actionData.error}</Alert></div>}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex flex-col gap-6">
           <Card className="bg-fond p-4">
             <div className="flex justify-center">

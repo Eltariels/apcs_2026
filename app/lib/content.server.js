@@ -5,7 +5,7 @@ import { bumpCacheVersion } from './cache.server.js'
 import { autoRedirect } from './redirects.server.js'
 import { can } from './permissions.js'
 import { CONTENT_TYPES, SEO_FIELDS, getContentType } from '../content/types.js'
-import { LIVE_INTENTS, transition } from '../content/workflow.js'
+import { LIVE_INTENTS, NOUVEAU, transition } from '../content/workflow.js'
 import { emptyValues, imagesUsed, incompleteBlocks, missingFields, parseFields } from '../content/fields.js'
 import { getBlockType } from '../content/blocks.js'
 import { slugify } from '../content/slug.js'
@@ -103,16 +103,19 @@ export async function createEntry(request, user, typeId, { from } = {}) {
   const base = from ? { ...(from.draft ?? from.data), slug: '' } : emptyContent(type)
   if (from) base.title = `${base.title || 'Sans titre'} (copie)`
   const entry = {
-    id: crypto.randomUUID(), type: type.id, status: 'draft', title: base.title ?? '', slug: null,
+    id: crypto.randomUUID(), type: type.id, status: from ? 'draft' : NOUVEAU, title: base.title ?? '', slug: null,
     data: null, draft: base, authorId: user.id, lastEditorId: user.id, version: 1,
     publishAt: null, publishedAt: null, archivedAt: null, createdAt: now, updatedAt: now, deletedAt: null,
   }
   await getDb().insert(schema.entries).values(entry)
   await syncMediaUsage(type, entry)
-  await logActivity(request, {
-    user, action: from ? 'entry.duplicate' : 'entry.create', entityType: type.id, entityId: entry.id,
-    summary: from ? `${user.name} a dupliqué ${label(type, from.title)}` : `${user.name} a créé ${type.feminin ? 'une' : 'un'} ${type.singulier}`,
-  })
+  // Un nouveau contenu n'est noté au journal qu'à son premier enregistrement (voir saveEntry).
+  if (from) {
+    await logActivity(request, {
+      user, action: 'entry.duplicate', entityType: type.id, entityId: entry.id,
+      summary: `${user.name} a dupliqué ${label(type, from.title)}`,
+    })
+  }
   return entry
 }
 
@@ -169,6 +172,12 @@ export async function saveEntry(request, user, entryId, { intent, version, conte
 
   await syncMediaUsage(type, next)
   if (LIVE_INTENTS.has(intent)) await bumpCacheVersion()
+  if (entry.status === NOUVEAU) {
+    await logActivity(request, {
+      user, action: 'entry.create', entityType: type.id, entityId: entry.id,
+      summary: `${user.name} a créé ${label(type, titre)}`,
+    })
+  }
   // Une page déjà en ligne change d'adresse : l'ancienne renvoie vers la nouvelle.
   if ((intent === 'publish' || intent === 'schedule') && entry.data && entry.slug && entry.slug !== slug) {
     await autoRedirect(request, user, `${type.public}/${entry.slug}`, `${type.public}/${slug}`, titre)
@@ -312,6 +321,18 @@ export async function publishDueEntries() {
 }
 
 /** Supprime définitivement les contenus en corbeille depuis plus de 30 jours. */
+/** Supprime les contenus ouverts avec « + Nouveau… » puis abandonnés sans être enregistrés (plus de 24 h). */
+export async function purgeAbandonedEntries(hours = 24) {
+  const db = getDb()
+  const vieux = await db.select({ id: schema.entries.id }).from(schema.entries)
+    .where(and(eq(schema.entries.status, NOUVEAU), lt(schema.entries.createdAt, Date.now() - hours * 3600000))).all()
+  if (!vieux.length) return 0
+  const ids = vieux.map((e) => e.id)
+  await db.delete(schema.mediaUsage).where(inArray(schema.mediaUsage.entityId, ids))
+  await db.delete(schema.entries).where(inArray(schema.entries.id, ids))
+  return ids.length
+}
+
 export async function purgeTrashedEntries(days = 30) {
   const db = getDb()
   const limite = Date.now() - days * 86400000
