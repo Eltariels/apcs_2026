@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, isNotNull, isNull, lt, ne } from 'drizzle-orm'
 import { getDb, schema } from './db.server.js'
 import { logActivity } from './activity.server.js'
 import { bumpCacheVersion } from './cache.server.js'
+import { autoRedirect } from './redirects.server.js'
 import { can } from './permissions.js'
 import { CONTENT_TYPES, SEO_FIELDS, getContentType } from '../content/types.js'
 import { LIVE_INTENTS, transition } from '../content/workflow.js'
@@ -168,6 +169,10 @@ export async function saveEntry(request, user, entryId, { intent, version, conte
 
   await syncMediaUsage(type, next)
   if (LIVE_INTENTS.has(intent)) await bumpCacheVersion()
+  // Une page déjà en ligne change d'adresse : l'ancienne renvoie vers la nouvelle.
+  if ((intent === 'publish' || intent === 'schedule') && entry.data && entry.slug && entry.slug !== slug) {
+    await autoRedirect(request, user, `${type.public}/${entry.slug}`, `${type.public}/${slug}`, titre)
+  }
 
   // Les sauvegardes automatiques ne remplissent ni l'historique ni le journal.
   if (intent === 'autosave') return { ok: 'Enregistré automatiquement.', entry: next }

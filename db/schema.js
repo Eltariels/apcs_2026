@@ -178,3 +178,25 @@ export const errorLog = sqliteTable('error_log', {
   path: text('path'),
   createdAt: integer('created_at').notNull(),
 }, (t) => [index('error_created_idx').on(t.createdAt)])
+
+/** Redirections : une ancienne adresse renvoie vers la nouvelle (code 301, retenu par Google). */
+export const redirects = sqliteTable('redirects', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  fromPath: text('from_path').notNull().unique(),
+  toPath: text('to_path').notNull(),
+  auto: integer('auto', { mode: 'boolean' }).notNull().default(false), // créée toute seule (changement d'adresse)
+  note: text('note'),
+  hits: integer('hits').notNull().default(0),
+  lastHitAt: integer('last_hit_at'),
+  createdBy: text('created_by'),
+  createdAt: integer('created_at').notNull(),
+})
+
+/** Adresses demandées mais introuvables (liens cassés, anciens liens…), pour les rediriger. */
+export const notFound = sqliteTable('not_found', {
+  path: text('path').primaryKey(),
+  hits: integer('hits').notNull().default(1),
+  referrer: text('referrer'),
+  firstAt: integer('first_at').notNull(),
+  lastAt: integer('last_at').notNull(),
+}, (t) => [index('not_found_last_idx').on(t.lastAt)])

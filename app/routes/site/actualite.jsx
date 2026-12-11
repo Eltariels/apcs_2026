@@ -1,4 +1,4 @@
-import { data } from 'react-router'
+import { notFoundOrRedirect } from '~/lib/redirects.server.js'
 import { getLiveBySlug, mediaMap } from '~/lib/public.server.js'
 import { PUBLIC_CACHE_HEADERS } from '~/lib/cache.server.js'
 import { ArticleView, resume } from '~/components/site/Article.jsx'
@@ -8,7 +8,7 @@ export const headers = () => PUBLIC_CACHE_HEADERS
 
 export async function loader({ request, params }) {
   const entry = await getLiveBySlug('article', params.slug)
-  if (!entry) throw data('Actualité introuvable.', { status: 404 })
+  if (!entry) return notFoundOrRedirect(request)
   const article = entry.data
   const medias = await mediaMap([article.cover, article.seoImage])
   return {

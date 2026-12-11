@@ -56,7 +56,12 @@ export function normalizeLink(saisie) {
   if (/^\+?[\d\s.()-]{8,}$/.test(href)) href = telHref(href)
   else if (EMAIL.test(href)) href = `mailto:${href}`
   else if (!/^(https?:|mailto:|tel:)/i.test(href)) href = `https://${href}`
-  return safeHref(href) && !/\s/.test(href) ? href.slice(0, 500) : ''
+  if (!safeHref(href) || /\s/.test(href)) return ''
+  // Adresse web : un vrai nom de domaine (exemple.fr), pas « https://javascript:… ».
+  if (/^https?:/i.test(href)) {
+    try { if (!/^[\w.-]+\.[a-z]{2,}$/i.test(new URL(href).hostname)) return '' } catch { return '' }
+  }
+  return href.slice(0, 500)
 }
 
 /** Est-ce une valeur vide ? (pour les champs obligatoires) @param {FieldDef} f */

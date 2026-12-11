@@ -4,6 +4,7 @@ import { getDb, schema } from './db.server.js'
 import { logActivity } from './activity.server.js'
 import { deleteObjects, mediaKeys } from './media.server.js'
 import { purgeTrashedEntries } from './content.server.js'
+import { purgeNotFound } from './redirects.server.js'
 
 // Tâches automatiques (Cron Triggers de Cloudflare, voir wrangler.jsonc et workers/app.js).
 
@@ -39,6 +40,7 @@ export async function runCleanup() {
   }
   r.images = vieilles.length
   r.contenus = await purgeTrashedEntries(CONSERVATION.corbeilleJours)
+  r.introuvables = await purgeNotFound()
 
   const total = r.images + r.contenus + r.journal + r.erreurs
   if (total > 0) {
@@ -55,7 +57,7 @@ export async function runCleanup() {
 // Export complet de la base en JSON compressé, rangé dans R2 (dossier backups/,
 // jamais servi publiquement). Téléchargeable depuis l'admin (Sauvegardes).
 
-const TABLES = ['roles', 'users', 'media', 'media_usage', 'entries', 'revisions', 'settings', 'activity_log']
+const TABLES = ['roles', 'users', 'media', 'media_usage', 'entries', 'revisions', 'settings', 'redirects', 'activity_log']
 
 /** @param {string} [declencheur] */
 export async function createBackup(declencheur = 'automatique', user = null) {

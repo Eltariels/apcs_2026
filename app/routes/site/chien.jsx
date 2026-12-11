@@ -1,4 +1,4 @@
-import { data } from 'react-router'
+import { notFoundOrRedirect } from '~/lib/redirects.server.js'
 import { getLiveBySlug, mediaMap } from '~/lib/public.server.js'
 import { PUBLIC_CACHE_HEADERS } from '~/lib/cache.server.js'
 import { DogView, dogInfos } from '~/components/site/Dog.jsx'
@@ -8,7 +8,7 @@ export const headers = () => PUBLIC_CACHE_HEADERS
 
 export async function loader({ request, params }) {
   const entry = await getLiveBySlug('chien', params.slug)
-  if (!entry) throw data('Ce chien est introuvable.', { status: 404 })
+  if (!entry) return notFoundOrRedirect(request)
   const dog = entry.data
   const medias = await mediaMap([dog.cover, dog.seoImage, ...(dog.gallery ?? [])])
   const url = new URL(request.url)

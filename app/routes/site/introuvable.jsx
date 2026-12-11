@@ -1,8 +1,9 @@
-import { data } from 'react-router'
+import { notFoundOrRedirect } from '~/lib/redirects.server.js'
 
-// Adresse inconnue : renvoie une vraie erreur 404 (affichée par la mise en page parente).
-export async function loader() {
-  throw data('Page introuvable.', { status: 404 })
+// Adresse inconnue : redirection si elle a été prévue, sinon vraie erreur 404
+// (affichée par la mise en page parente) et adresse notée dans « Adresses introuvables ».
+export async function loader({ request }) {
+  return notFoundOrRedirect(request)
 }
 
 export default function Introuvable() {

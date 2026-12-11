@@ -36,7 +36,7 @@ const MENU = [
   { titre: 'Site', items: [
     { to: '/admin/menus', label: 'Menus', permission: 'settings.manage' },
     { to: '/admin/reglages', label: 'Réglages', permission: 'settings.manage' },
-    { label: 'Adresses (URL)', bientot: true },
+    { to: '/admin/adresses', label: 'Adresses (URL)', permission: 'settings.manage' },
     { label: 'Extensions et plugins', bientot: true },
   ] },
   { titre: 'Administration', items: [

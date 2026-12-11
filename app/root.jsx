@@ -3,6 +3,9 @@ import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration }
 import '@fontsource-variable/manrope'
 import './app.css'
 
+// Icône d'onglet provisoire (sera remplacée par le logo choisi par l'association).
+export const links = () => [{ rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' }]
+
 export function Layout({ children }) {
   return (
     <html lang="fr">

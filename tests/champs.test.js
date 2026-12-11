@@ -32,7 +32,8 @@ describe('téléphones et liens', () => {
     expect(normalizeLink('www.exemple.fr')).toBe('https://www.exemple.fr')
     expect(normalizeLink('//pirate.com')).toBe('')
     // Jamais de lien « javascript: » (au pire une adresse web inoffensive).
-    expect(normalizeLink('javascript:alert(1)').startsWith('javascript')).toBe(false)
+    expect(normalizeLink('javascript:alert(1)')).toBe('')
+    expect(normalizeLink('pas une adresse')).toBe('')
     expect(normalizeLink('/ma page')).toBe('')
   })
 })
@@ -71,8 +72,8 @@ describe('blocs de page', () => {
     ], { blockTypes: getBlockType })
     expect(value[0].body.content).toHaveLength(1)
     expect(value[1].href).toBe('tel:+33680248654')
-    expect(value[2].href).not.toMatch(/^javascript/)
-    expect(error).toBeUndefined()
+    expect(value[2].href).toBe('') // lien dangereux retiré…
+    expect(error).toMatch(/Bloc 3 \(Bouton\) – Lien/) // …et signalé
   })
   it('liste les blocs incomplets avant publication', () => {
     const pb = incompleteBlocks([

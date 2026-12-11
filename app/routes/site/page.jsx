@@ -1,8 +1,9 @@
-import { data, redirect } from 'react-router'
+import { redirect } from 'react-router'
 import { PUBLIC_CACHE_HEADERS } from '~/lib/cache.server.js'
 import { getHomePageId } from '~/lib/settings.server.js'
 import { getPageBySlug, pageData } from '~/lib/pages.server.js'
 import { metaTags, siteFromMatches } from '~/lib/seo.js'
+import { notFoundOrRedirect } from '~/lib/redirects.server.js'
 import { PageView } from '~/components/site/Blocks.jsx'
 
 // Une page du site, à son adresse : /qui-sommes-nous, /faire-un-don…
@@ -11,7 +12,7 @@ export const headers = () => PUBLIC_CACHE_HEADERS
 
 export async function loader({ request, params }) {
   const entry = await getPageBySlug(params.slug)
-  if (!entry) throw data('Page introuvable.', { status: 404 })
+  if (!entry) return notFoundOrRedirect(request)
   // La page d'accueil n'a qu'une adresse : « / ».
   if (entry.id === (await getHomePageId())) throw redirect('/', 301)
   const url = new URL(request.url)

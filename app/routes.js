@@ -17,6 +17,9 @@ export default [
     // Toute autre adresse : « page introuvable », dans la mise en page du site.
     route('*', 'routes/site/introuvable.jsx', { id: 'site-introuvable' }),
   ]),
+  // Pour Google.
+  route('sitemap.xml', 'routes/sitemap.js'),
+  route('robots.txt', 'routes/robots.js'),
   // Fichiers de la médiathèque (servis depuis R2).
   route('media/*', 'routes/media.js'),
 
@@ -59,6 +62,7 @@ export default [
       route('sauvegardes/:nom', 'routes/admin/sauvegarde-telecharger.js'),
       route('reglages', 'routes/admin/reglages.jsx'),
       route('menus', 'routes/admin/menus.jsx'),
+      route('adresses', 'routes/admin/adresses.jsx'),
       route('*', 'routes/site/introuvable.jsx', { id: 'admin-introuvable' }),
     ]),
   ]),
