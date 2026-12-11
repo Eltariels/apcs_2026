@@ -3,11 +3,12 @@ import { COMPATIBILITE, DOG_BREEDS, DOG_SEX, DOG_STATUS, ageLabel, optionLabel }
 import { focalPosition, imageProps, mediaUrl } from '~/lib/format.js'
 import { RichText } from '~/components/RichText.jsx'
 import { isDocEmpty } from '~/content/richtext.js'
+import { telHref } from '~/content/fields.js'
+import { useSite } from './SiteLayout.jsx'
 
 // Affichage public d'un chien (carte dans les listes, fiche complète).
 // Mise en page PROVISOIRE : sera adaptée à la maquette choisie par l'association.
 
-const TELEPHONE = { affiche: '06 80 24 86 54', lien: 'tel:+33680248654' }
 
 /** « 2026-12-11 » → « 11 décembre 2026 ». */
 function dateFr(iso) {
@@ -73,6 +74,7 @@ export function DogView({ dog, medias }) {
   const [index, setIndex] = useState(0)
   const photo = photos[index]
   const auxSoins = dog.dogStatus === 'adopte' || dog.dogStatus === 'disparu'
+  const { site } = useSite()
   const sante = [
     dog.sterilized && 'Stérilisé(e)',
     dog.identified && 'Identifié(e)',
@@ -113,8 +115,8 @@ export function DogView({ dog, medias }) {
             <div className="rounded-2xl bg-ciel p-5">
               <p className="text-lg font-bold text-marine">{dog.title} vous intéresse ?</p>
               <p className="mt-1">Appelez-nous, nous vous parlerons de lui et de l’adoption.</p>
-              <a href={TELEPHONE.lien} className="mt-3 inline-flex min-h-14 w-full items-center justify-center rounded-full bg-bleu px-6 text-xl font-bold text-white no-underline hover:bg-marine">
-                Appeler le {TELEPHONE.affiche}
+              <a href={telHref(site.phone1)} className="mt-3 inline-flex min-h-14 w-full items-center justify-center rounded-full bg-bleu px-6 text-xl font-bold text-white no-underline hover:bg-marine">
+                Appeler le {site.phone1}
               </a>
             </div>
           )}

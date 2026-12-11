@@ -42,6 +42,7 @@ export const ACTION_LABELS = {
   'entry.trash': 'Contenu mis à la corbeille',
   'entry.restore': 'Contenu restauré',
   'entry.delete': 'Contenu supprimé définitivement',
+  'settings.update': 'Réglages modifiés',
   'system.cleanup': 'Nettoyage automatique',
   'system.backup': 'Sauvegarde',
   'system.backup_download': 'Sauvegarde téléchargée',

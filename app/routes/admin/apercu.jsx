@@ -4,6 +4,7 @@ import { currentUser, requireUserMiddleware } from '~/lib/auth.server.js'
 import { getDb, schema } from '~/lib/db.server.js'
 import { canEdit } from '~/lib/content.server.js'
 import { mediaMap } from '~/lib/public.server.js'
+import { getSiteChrome } from '~/lib/settings.server.js'
 import { getContentType, serializableType } from '~/content/types.js'
 import { SiteLayout } from '~/components/site/SiteLayout.jsx'
 import { ArticleView } from '~/components/site/Article.jsx'
@@ -26,6 +27,7 @@ export async function loader({ params, context }) {
     medias: await mediaMap([contenu.cover, ...(contenu.gallery ?? [])]),
     date: entry.publishedAt ?? entry.publishAt ?? Date.now(),
     enLigne: !!entry.data, aDesModifs: !!entry.draft && !!entry.data,
+    chrome: await getSiteChrome(),
   }
 }
 
@@ -38,7 +40,7 @@ export default function Apercu({ loaderData: d }) {
         </span>
         <a href={`${d.type.admin}/${d.id}`} className="rounded-full bg-marine px-5 py-2.5 text-white no-underline">← Retour à l’édition</a>
       </div>
-      <SiteLayout>
+      <SiteLayout chrome={d.chrome}>
         {d.type.id === 'chien'
           ? <DogView dog={d.contenu} medias={d.medias} />
           : <ArticleView article={d.contenu} medias={d.medias} date={d.date} />}

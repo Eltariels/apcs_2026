@@ -5,11 +5,17 @@ import { EMPTY_DOC, safeHref } from '~/content/richtext.js'
 
 /**
  * Éditeur de texte riche (TipTap), avec une barre d'outils aux boutons écrits en clair.
- * Le contenu (JSON) est recopié dans un champ caché `name` du formulaire.
- * @param {{ name: string, label: string, defaultValue?: any, error?: string, hint?: string }} props
+ * Le contenu (JSON) est recopié dans un champ caché `name` du formulaire,
+ * ou transmis à `onChange(document)` (dans un bloc de page).
+ * @param {{ name?: string, id?: string, label: string, defaultValue?: any, error?: string, hint?: string,
+ *   required?: boolean, compact?: boolean, onChange?: (doc: any) => void }} props
  */
-export function RichTextEditor({ name, label, defaultValue, error, hint }) {
+export function RichTextEditor({ name, id, label, defaultValue, error, hint, required = false, compact = false, onChange }) {
   const hidden = useRef(/** @type {HTMLInputElement | null} */ (null))
+  const zone = useRef(/** @type {HTMLDivElement | null} */ (null))
+  const rappel = useRef(onChange)
+  rappel.current = onChange
+  const cle = id ?? name
   const [initial] = useState(() => defaultValue ?? EMPTY_DOC)
   // Valeur contrôlée : avec un champ caché « non contrôlé », React remettrait
   // la valeur de départ à chaque nouvel affichage (ex. après la sauvegarde auto).
@@ -27,15 +33,20 @@ export function RichTextEditor({ name, label, defaultValue, error, hint }) {
     content: initial,
     editorProps: {
       attributes: {
-        class: 'texte-riche min-h-72 px-5 py-4 text-lg focus:outline-none',
+        class: `texte-riche ${compact ? 'min-h-40' : 'min-h-72'} px-5 py-4 text-lg focus:outline-none`,
         'aria-label': label,
         'aria-multiline': 'true',
         role: 'textbox',
       },
     },
     onUpdate({ editor }) {
-      const valeur = JSON.stringify(editor.getJSON())
+      const doc = editor.getJSON()
+      const valeur = JSON.stringify(doc)
       setJson(valeur)
+      if (rappel.current) {
+        rappel.current(doc)
+        zone.current?.dispatchEvent(new Event('input', { bubbles: true }))
+      }
       if (!hidden.current) return
       hidden.current.value = valeur // disponible tout de suite pour un envoi immédiat
       // Prévient le formulaire (alerte « non enregistré » et sauvegarde automatique).
@@ -44,12 +55,12 @@ export function RichTextEditor({ name, label, defaultValue, error, hint }) {
   })
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <span id={`${name}-label`} className="font-bold">{label}</span>
-      <input ref={hidden} type="hidden" name={name} value={json} />
+    <div ref={zone} className="flex flex-col gap-1.5">
+      <span id={`${cle}-label`} className="font-bold">{label}{required && <span className="font-normal text-discret"> (obligatoire pour publier)</span>}</span>
+      {name && <input ref={hidden} type="hidden" name={name} value={json} />}
       <div className={`overflow-hidden rounded-xl border-2 bg-white ${error ? 'border-danger' : 'border-bordure focus-within:border-bleu'}`}>
         <Toolbar editor={editor} />
-        {editor ? <EditorContent editor={editor} /> : <div className="min-h-72 px-5 py-4 text-discret">Chargement de l’éditeur…</div>}
+        {editor ? <EditorContent editor={editor} /> : <div className={`${compact ? 'min-h-40' : 'min-h-72'} px-5 py-4 text-discret`}>Chargement de l’éditeur…</div>}
       </div>
       {hint && !error && <p className="text-sm text-discret">{hint}</p>}
       {error && <p className="font-semibold text-danger">{error}</p>}

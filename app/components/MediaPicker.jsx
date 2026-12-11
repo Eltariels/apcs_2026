@@ -23,24 +23,27 @@ function Fenetre({ ouvert, onFermer, children }) {
 
 /**
  * Champ « image » : choisir une photo de la médiathèque ou en envoyer une nouvelle.
- * Le formulaire reçoit l'identifiant de l'image dans `name`.
- * @param {{ name: string, label: string, hint?: string, value?: any, error?: string, peutEnvoyer?: boolean }} props
+ * Le formulaire reçoit l'identifiant de l'image dans `name`,
+ * ou `onChange(image)` est appelé (dans un bloc de page).
+ * @param {{ name?: string, label: string, hint?: string, value?: any, error?: string, peutEnvoyer?: boolean,
+ *   required?: boolean, onChange?: (media: any) => void }} props
  */
-export function MediaPicker({ name, label, hint, value = null, error, peutEnvoyer = true }) {
+export function MediaPicker({ name, label, hint, value = null, error, peutEnvoyer = true, required = false, onChange }) {
   const [media, setMedia] = useState(value)
   const [ouvert, setOuvert] = useState(false)
-  const hidden = useRef(/** @type {HTMLInputElement | null} */ (null))
+  const zone = useRef(/** @type {HTMLDivElement | null} */ (null))
 
   function choisir(m) {
     setMedia(m)
     setOuvert(false)
-    signaler(hidden.current)
+    onChange?.(m)
+    signaler(zone.current)
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      <span className="font-bold">{label}</span>
-      <input ref={hidden} type="hidden" name={name} value={media?.id ?? ''} />
+    <div ref={zone} className="flex flex-col gap-2">
+      <span className="font-bold">{label}{required && <span className="font-normal text-discret"> (obligatoire pour publier)</span>}</span>
+      {name && <input type="hidden" name={name} value={media?.id ?? ''} />}
       {media ? (
         <div className={`flex flex-wrap items-center gap-4 rounded-xl border-2 bg-white p-3 ${error ? 'border-danger' : 'border-bordure'}`}>
           <img src={mediaUrl(media.keyThumb)} alt="" className="size-24 rounded-lg object-cover" style={{ objectPosition: focalPosition(media) }} />
@@ -71,13 +74,24 @@ export function MediaPicker({ name, label, hint, value = null, error, peutEnvoye
 
 /**
  * Champ « galerie » : plusieurs photos, dans l'ordre choisi.
- * Le formulaire reçoit un champ caché `name` par photo (dans l'ordre).
- * @param {{ name: string, label: string, hint?: string, value?: any[], max?: number, peutEnvoyer?: boolean }} props
+ * Le formulaire reçoit un champ caché `name` par photo (dans l'ordre),
+ * ou `onChange(photos)` est appelé (dans un bloc de page).
+ * @param {{ name?: string, label: string, hint?: string, value?: any[], max?: number, peutEnvoyer?: boolean,
+ *   error?: string, onChange?: (photos: any[]) => void }} props
  */
-export function GalleryPicker({ name, label, hint, value = [], max = 20, peutEnvoyer = true }) {
+export function GalleryPicker({ name, label, hint, value = [], max = 20, peutEnvoyer = true, error, onChange }) {
   const [photos, setPhotos] = useState(value)
   const [ouvert, setOuvert] = useState(false)
   const zone = useRef(/** @type {HTMLDivElement | null} */ (null))
+
+  // Prévient le parent après chaque changement (pas au premier affichage).
+  const premier = useRef(true)
+  const rappel = useRef(onChange)
+  rappel.current = onChange
+  useEffect(() => {
+    if (premier.current) { premier.current = false; return }
+    rappel.current?.(photos)
+  }, [photos])
 
   // Mises à jour « fonctionnelles » : plusieurs clics rapides (ou plusieurs photos envoyées
   // d'un coup) s'ajoutent bien les uns aux autres au lieu de s'écraser.
@@ -98,7 +112,7 @@ export function GalleryPicker({ name, label, hint, value = [], max = 20, peutEnv
   return (
     <div ref={zone} className="flex flex-col gap-2">
       <span className="font-bold">{label} <span className="font-normal text-discret">({photos.length}/{max})</span></span>
-      {photos.map((p) => <input key={p.id} type="hidden" name={name} value={p.id} />)}
+      {name && photos.map((p) => <input key={p.id} type="hidden" name={name} value={p.id} />)}
       {photos.length > 0 && (
         <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
           {photos.map((p, i) => (
@@ -122,7 +136,8 @@ export function GalleryPicker({ name, label, hint, value = [], max = 20, peutEnv
           + Ajouter des photos
         </button>
       )}
-      {hint && <p className="text-sm text-discret">{hint}</p>}
+      {hint && !error && <p className="text-sm text-discret">{hint}</p>}
+      {error && <p className="font-semibold text-danger">{error}</p>}
 
       <Fenetre ouvert={ouvert} onFermer={() => setOuvert(false)}>
         <Bibliotheque multiple dejaChoisies={photos.map((p) => p.id)} onChoisir={ajouter} onFermer={() => setOuvert(false)} peutEnvoyer={peutEnvoyer} />

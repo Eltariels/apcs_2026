@@ -2,7 +2,6 @@ import { Link } from 'react-router'
 import { listDogs, mediaMap } from '~/lib/public.server.js'
 import { PUBLIC_CACHE_HEADERS } from '~/lib/cache.server.js'
 import { DOG_STATUS_A_ADOPTER } from '~/content/dogs.js'
-import { SiteLayout } from '~/components/site/SiteLayout.jsx'
 import { DogCard } from '~/components/site/Dog.jsx'
 
 // Trois pages publiques sur le même modèle, selon la situation des chiens.
@@ -58,7 +57,7 @@ export default function Chiens({ loaderData: d }) {
   }
   const pastille = (actif) => `min-h-12 rounded-full px-5 py-3 text-lg font-bold no-underline ${actif ? 'bg-marine text-white' : 'border-2 border-bordure text-marine'}`
   return (
-    <SiteLayout>
+    <>
       <div className="mx-auto max-w-6xl px-5 py-10">
         <h1 className="text-4xl font-extrabold text-marine md:text-5xl">{d.page.titre}</h1>
         <p className="mt-3 text-xl">{d.page.intro}</p>
@@ -92,6 +91,6 @@ export default function Chiens({ loaderData: d }) {
           </nav>
         )}
       </div>
-    </SiteLayout>
+    </>
   )
 }

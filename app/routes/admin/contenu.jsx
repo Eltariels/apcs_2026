@@ -8,16 +8,18 @@ import { canEdit, createEntry, parseContent, restoreRevision, saveEntry, trashEn
 import { can } from '~/lib/permissions.js'
 import { SEO_FIELDS, serializableType, typeFromAdminUrl } from '~/content/types.js'
 import { slugify } from '~/content/slug.js'
+import { imagesUsed } from '~/content/fields.js'
+import { getBlockType } from '~/content/blocks.js'
 import { docToText, truncate } from '~/content/richtext.js'
 import { msToParisLocal, parisLocalToMs } from '~/lib/dates.js'
-import { GalleryPicker, MediaPicker } from '~/components/MediaPicker.jsx'
-import { RichTextEditor } from '~/components/RichTextEditor.jsx'
+import { Champ, ChampsSection, sections } from '~/components/Champ.jsx'
+import { BlocksEditor } from '~/components/BlocksEditor.jsx'
 import { EntryStatus } from '~/components/EntryStatus.jsx'
 import { useActionToast } from '~/components/Toast.jsx'
 import { useUnsavedChanges } from '~/components/useUnsavedChanges.js'
 import { Alert, Button, Card, formatDate } from '~/components/ui.jsx'
 
-// Écran d'édition générique d'un contenu (actualité, et plus tard chien, page…).
+// Écran d'édition générique d'un contenu (actualité, chien, page…).
 
 export const meta = ({ loaderData }) => [{ title: `${loaderData?.contenu.title || 'Sans titre'} · ${loaderData?.type.label ?? ''} · APCS` }]
 
@@ -33,8 +35,7 @@ export async function loader({ request, params, context }) {
   if (!canEdit(user, entry)) throw data('Vous ne pouvez modifier que vos propres contenus.', { status: 403 })
 
   const contenu = entry.draft ?? entry.data
-  const imageIds = [...new Set([...type.fields, ...SEO_FIELDS].flatMap((f) =>
-    f.type === 'image' ? [contenu[f.name]] : f.type === 'gallery' ? (contenu[f.name] ?? []) : []).filter(Boolean))]
+  const imageIds = [...imagesUsed([...type.fields, ...SEO_FIELDS], contenu, getBlockType).keys()]
   const userIds = [entry.authorId, entry.lastEditorId].filter(Boolean)
   const [medias, personnes, versions] = await db.batch([
     db.select().from(schema.media).where(inArray(schema.media.id, imageIds.length ? imageIds : ['-'])),
@@ -168,43 +169,8 @@ export default function Contenu({ loaderData, actionData }) {
   const decrit = (f) => (f.hint || e[f.name] ? `${f.name}-aide` : undefined)
   const obligatoire = (f) => f.required && <span className="font-normal text-discret"> (obligatoire pour publier)</span>
 
-  /** Affiche le bon champ selon son type. */
+  /** Affiche le bon champ selon son type (le titre a son propre affichage, en grand). */
   const champ = (f) => {
-    switch (f.type) {
-      case 'richtext':
-        return <RichTextEditor key={f.name} name={f.name} label={f.label} defaultValue={contenu[f.name]} error={e[f.name]} hint={f.hint} />
-      case 'image':
-        return <MediaPicker key={f.name} name={f.name} label={f.label} hint={f.hint} error={e[f.name]} value={medias[contenu[f.name]] ?? null} peutEnvoyer={droits.envoyer} />
-      case 'gallery':
-        return <GalleryPicker key={f.name} name={f.name} label={f.label} hint={f.hint}
-          value={(contenu[f.name] ?? []).map((id) => medias[id]).filter(Boolean)} peutEnvoyer={droits.envoyer} />
-      case 'boolean':
-        return (
-          <label key={f.name} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border-2 border-bordure bg-white px-4">
-            <input type="checkbox" name={f.name} value="1" defaultChecked={!!contenu[f.name]} className="size-6 accent-bleu" />
-            <span className="font-semibold">{f.label}</span>
-          </label>
-        )
-      case 'select':
-        return (
-          <div key={f.name} className="flex flex-col gap-1.5">
-            <label htmlFor={f.name} className="font-bold">{f.label}{obligatoire(f)}</label>
-            <select id={f.name} name={f.name} defaultValue={contenu[f.name]} aria-describedby={decrit(f)} className="min-h-12 rounded-xl border-2 border-bordure bg-white px-3 text-lg">
-              {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
-            {aide(f)}
-          </div>
-        )
-      case 'date':
-        return (
-          <div key={f.name} className="flex flex-col gap-1.5">
-            <label htmlFor={f.name} className="font-bold">{f.label}</label>
-            <input id={f.name} name={f.name} type="date" defaultValue={contenu[f.name]} aria-describedby={decrit(f)}
-              className="min-h-12 max-w-64 rounded-xl border-2 border-bordure bg-white px-3 text-lg" />
-            {aide(f)}
-          </div>
-        )
-    }
     if (f.name === 'title') return (
       <div key="title" className="flex flex-col gap-1.5">
         <label htmlFor="title" className="font-bold">{f.label}{obligatoire(f)}</label>
@@ -214,36 +180,12 @@ export default function Contenu({ loaderData, actionData }) {
         {aide(f)}
       </div>
     )
-    const Tag = f.type === 'textarea' ? 'textarea' : 'input'
-    return (
-      <div key={f.name} className="flex flex-col gap-1.5">
-        <label htmlFor={f.name} className="font-bold">{f.label}</label>
-        <Tag id={f.name} name={f.name} defaultValue={contenu[f.name]} maxLength={f.max} rows={f.type === 'textarea' ? 3 : undefined}
-          aria-describedby={decrit(f)}
-          onChange={f.name === champResume ? (ev) => setSeo((x) => ({ ...x, resume: ev.target.value })) : undefined}
-          className="min-h-12 rounded-xl border-2 border-bordure bg-white px-4 py-2.5 text-lg" />
-        {aide(f)}
-      </div>
+    if (f.type === 'blocks') return (
+      <BlocksEditor key={f.name} name={f.name} label={f.label} value={contenu[f.name] ?? []} medias={medias} error={e[f.name]} peutEnvoyer={droits.envoyer} />
     )
-  }
-
-  // Les champs sont regroupés par section (Identité, Santé…), dans l'ordre de déclaration.
-  const sections = []
-  for (const f of type.fields) {
-    const nom = f.section ?? ''
-    let s = sections.find((x) => x.nom === nom)
-    if (!s) sections.push((s = { nom, champs: [] }))
-    s.champs.push(f)
-  }
-  // Les cases à cocher d'une même section sont affichées côte à côte.
-  const rendreSection = (champs) => {
-    const cases = champs.filter((f) => f.type === 'boolean')
-    const autres = champs.filter((f) => f.type !== 'boolean' && f.name !== 'title')
     return (
-      <>
-        {cases.length > 0 && <div className="grid gap-3 sm:grid-cols-2">{cases.map(champ)}</div>}
-        {autres.map(champ)}
-      </>
+      <Champ key={f.name} f={f} name={f.name} value={contenu[f.name]} medias={medias} error={e[f.name]} peutEnvoyer={droits.envoyer}
+        onSaisie={f.name === champResume ? (v) => setSeo((x) => ({ ...x, resume: v })) : undefined} />
     )
   }
 
@@ -267,7 +209,7 @@ export default function Contenu({ loaderData, actionData }) {
 
         {/* Colonne principale : le contenu */}
         <div className="flex min-w-0 flex-col gap-6">
-          {sections.map((sec, i) => (
+          {sections(type.fields).map((sec, i) => (
           <Card key={sec.nom || i} className="flex flex-col gap-6">
             {/* Pas de titre de section s'il répète le seul champ qu'elle contient (« Son histoire »). */}
             {sec.nom && !(sec.champs.length === 1 && sec.champs[0].label === sec.nom) && <h2 className="text-xl font-extrabold text-marine">{sec.nom}</h2>}
@@ -284,7 +226,7 @@ export default function Contenu({ loaderData, actionData }) {
               </p>
               {e.slug && <p className="font-semibold text-danger">{e.slug}</p>}
             </div>}
-            {rendreSection(sec.champs)}
+            <ChampsSection champs={sec.champs.filter((f) => f.name !== 'title')} rendre={champ} />
           </Card>
           ))}
 
@@ -298,7 +240,7 @@ export default function Contenu({ loaderData, actionData }) {
               <p className="text-lg text-[#1a0dab]">{seo.titre || titre || 'Titre de la page'}</p>
               <p className="text-sm text-discret">{seo.desc || texteResume || 'Description de la page…'}</p>
             </div>
-            {SEO_FIELDS.map((f) => f.type === 'image' ? champ(f) : (
+            {SEO_FIELDS.map((f) => f.type === 'image' ? <Champ key={f.name} f={f} name={f.name} value={contenu[f.name]} medias={medias} peutEnvoyer={droits.envoyer} /> : (
               <div key={f.name} className="flex flex-col gap-1.5">
                 <label htmlFor={f.name} className="font-bold">{f.label}</label>
                 {f.type === 'textarea'

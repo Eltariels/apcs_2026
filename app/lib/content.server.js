@@ -1,12 +1,12 @@
 import { and, desc, eq, inArray, isNotNull, isNull, lt, ne } from 'drizzle-orm'
-import { z } from 'zod'
 import { getDb, schema } from './db.server.js'
 import { logActivity } from './activity.server.js'
 import { bumpCacheVersion } from './cache.server.js'
 import { can } from './permissions.js'
 import { CONTENT_TYPES, SEO_FIELDS, getContentType } from '../content/types.js'
 import { LIVE_INTENTS, transition } from '../content/workflow.js'
-import { EMPTY_DOC, isDocEmpty, sanitizeDoc } from '../content/richtext.js'
+import { emptyValues, imagesUsed, incompleteBlocks, missingFields, parseFields } from '../content/fields.js'
+import { getBlockType } from '../content/blocks.js'
 import { slugify } from '../content/slug.js'
 
 // LE point d'entrée unique pour enregistrer un contenu.
@@ -15,27 +15,10 @@ import { slugify } from '../content/slug.js'
 // utilisations des images et cache du site. Chaque nouveau type de contenu en profite.
 
 const MAX_REVISIONS = 30
-const MAX_GALLERY = 20
-const UUID = /^[0-9a-f-]{36}$/
-const DATE = /^\d{4}-\d{2}-\d{2}$/
-
-/** Valeur vide d'un champ selon son type. @param {import('../content/types.js').FieldDef} f */
-function emptyValue(f) {
-  switch (f.type) {
-    case 'richtext': return EMPTY_DOC
-    case 'image': return null
-    case 'gallery': return []
-    case 'boolean': return false
-    case 'select': return f.options?.[0]?.value ?? ''
-    default: return ''
-  }
-}
 
 /** Contenu vide d'un type. @param {import('../content/types.js').ContentType} type */
 export function emptyContent(type) {
-  const c = { slug: '' }
-  for (const f of [...type.fields, ...SEO_FIELDS]) c[f.name] = emptyValue(f)
-  return c
+  return { slug: '', ...emptyValues([...type.fields, ...SEO_FIELDS]) }
 }
 
 /** Applique la règle automatique du type (ex. date d'adoption), s'il en a une. */
@@ -50,53 +33,17 @@ function applyBeforeSave(type, content) {
  * @param {import('../content/types.js').ContentType} type @param {FormData} form
  */
 export function parseContent(type, form) {
-  const content = { slug: slugify(String(form.get('slug') ?? '')) }
-  const errors = {}
-  for (const f of [...type.fields, ...SEO_FIELDS]) {
-    const raw = form.get(f.name)
-    if (f.type === 'richtext') {
-      let doc = EMPTY_DOC
-      try { doc = sanitizeDoc(JSON.parse(String(raw ?? ''))) ?? EMPTY_DOC } catch { /* document illisible : vide */ }
-      if (JSON.stringify(doc).length > 300_000) errors[f.name] = 'Texte trop long.'
-      content[f.name] = doc
-    } else if (f.type === 'image') {
-      const id = String(raw ?? '')
-      content[f.name] = UUID.test(id) ? id : null
-    } else if (f.type === 'gallery') {
-      // Plusieurs champs cachés du même nom, dans l'ordre choisi ; sans doublon.
-      const ids = [...new Set(form.getAll(f.name).map(String).filter((v) => UUID.test(v)))]
-      if (ids.length > MAX_GALLERY) errors[f.name] = `${MAX_GALLERY} photos maximum.`
-      content[f.name] = ids.slice(0, MAX_GALLERY)
-    } else if (f.type === 'boolean') {
-      content[f.name] = raw === '1' || raw === 'on'
-    } else if (f.type === 'date') {
-      const v = String(raw ?? '').trim()
-      if (v && !DATE.test(v)) errors[f.name] = 'Date invalide.'
-      content[f.name] = DATE.test(v) ? v : ''
-    } else if (f.type === 'select') {
-      const v = String(raw ?? '')
-      content[f.name] = f.options?.some((o) => o.value === v) ? v : (f.options?.[0]?.value ?? '')
-    } else {
-      const v = z.string().trim().safeParse(String(raw ?? '')).data ?? ''
-      if (f.max && v.length > f.max) errors[f.name] = `${f.max} caractères maximum.`
-      content[f.name] = v.slice(0, f.max ?? 5000)
-    }
-  }
-  return { content, errors }
+  const { values, errors } = parseFields([...type.fields, ...SEO_FIELDS], form, { blockTypes: getBlockType })
+  return { content: { slug: slugify(String(form.get('slug') ?? '')), ...values }, errors }
 }
 
 /** Champs obligatoires manquants (bloque la publication, pas le brouillon). */
 export function missingRequired(type, content) {
-  const manquants = {}
+  const manquants = missingFields(type.fields, content, 'Obligatoire pour publier.')
   for (const f of type.fields) {
-    if (!f.required) continue
-    const v = content[f.name]
-    const vide = f.type === 'richtext' ? isDocEmpty(v)
-      : f.type === 'image' ? !v
-      : f.type === 'gallery' ? !(Array.isArray(v) && v.length)
-      : f.type === 'boolean' ? false
-      : !String(v ?? '').trim()
-    if (vide) manquants[f.name] = 'Obligatoire pour publier.'
+    if (f.type !== 'blocks' || manquants[f.name]) continue
+    const incomplets = incompleteBlocks(content?.[f.name], getBlockType)
+    if (incomplets.length) manquants[f.name] = incomplets.join(' ')
   }
   return manquants
 }
@@ -119,14 +66,9 @@ function label(type, title) {
 /** Met à jour la table des utilisations d'images pour ce contenu. */
 async function syncMediaUsage(type, entry) {
   const db = getDb()
-  const imageFields = [...type.fields, ...SEO_FIELDS].filter((f) => f.type === 'image' || f.type === 'gallery')
   const ids = new Map()
   for (const version of [entry.data, entry.draft]) {
-    if (!version) continue
-    for (const f of imageFields) {
-      const valeurs = f.type === 'gallery' ? (Array.isArray(version[f.name]) ? version[f.name] : []) : [version[f.name]]
-      for (const id of valeurs) if (id && !ids.has(id)) ids.set(id, f.label)
-    }
+    for (const [id, lib] of imagesUsed([...type.fields, ...SEO_FIELDS], version, getBlockType)) if (!ids.has(id)) ids.set(id, lib)
   }
   await db.delete(schema.mediaUsage).where(and(eq(schema.mediaUsage.entityType, type.id), eq(schema.mediaUsage.entityId, entry.id)))
   if (!ids.size || entry.deletedAt) return

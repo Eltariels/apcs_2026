@@ -2,11 +2,10 @@
 // Partagé serveur / interface. Pour ajouter un type (pages…), on le déclare ici.
 
 import { COMPATIBILITE, DOG_BREEDS, DOG_SEX, DOG_STATUS, dogBeforeSave } from './dogs.js'
+import { ARTICLE_CATEGORIES } from './categories.js'
 
 /**
- * @typedef {{ name: string, type: 'text'|'textarea'|'richtext'|'image'|'gallery'|'select'|'date'|'boolean',
- *   label: string, required?: boolean, max?: number, hint?: string, section?: string,
- *   options?: { value: string, label: string }[] }} FieldDef
+ * @typedef {import('./fields.js').FieldDef} FieldDef
  * @typedef {{ id: string, label: string, singulier: string, nouveau: string, feminin?: boolean,
  *   admin: string, public: string, fields: FieldDef[],
  *   listField?: string, thumbField?: string, quickFields?: string[], summaryField?: string,
@@ -19,13 +18,7 @@ import { COMPATIBILITE, DOG_BREEDS, DOG_SEX, DOG_STATUS, dogBeforeSave } from '.
  * - beforeSave   : règle automatique appliquée avant chaque enregistrement
  */
 
-export const ARTICLE_CATEGORIES = [
-  { value: 'vie-association', label: 'Vie de l’association' },
-  { value: 'conseils', label: 'Conseils' },
-  { value: 'adoptes', label: 'Nouvelles des adoptés' },
-  { value: 'sos', label: 'S.O.S' },
-  { value: 'evenements', label: 'Événements' },
-]
+export { ARTICLE_CATEGORIES }
 
 /** @type {Record<string, ContentType>} */
 export const CONTENT_TYPES = {

@@ -1,4 +1,4 @@
-import { Form, NavLink, Outlet } from 'react-router'
+import { Form, isRouteErrorResponse, NavLink, Outlet, useRouteError, useRouteLoaderData } from 'react-router'
 import { and, count, eq, isNull } from 'drizzle-orm'
 import { currentUser, requireUserMiddleware } from '~/lib/auth.server.js'
 import { getDb, schema } from '~/lib/db.server.js'
@@ -35,7 +35,7 @@ const MENU = [
   ] },
   { titre: 'Site', items: [
     { label: 'Menus', bientot: true },
-    { label: 'Réglages', bientot: true },
+    { to: '/admin/reglages', label: 'Réglages', permission: 'settings.manage' },
     { label: 'Adresses (URL)', bientot: true },
     { label: 'Extensions et plugins', bientot: true },
   ] },
@@ -49,7 +49,31 @@ const MENU = [
 ]
 
 export default function AdminLayout({ loaderData }) {
-  const { user, enAttente, aRelire } = loaderData
+  return <Shell {...loaderData}><Outlet /></Shell>
+}
+
+/** Erreur dans une page du back-office (introuvable, accès refusé…) : affichée avec le menu. */
+export function ErrorBoundary() {
+  const error = useRouteError()
+  const d = useRouteLoaderData('routes/admin/layout')
+  let titre = 'Une erreur est survenue'
+  let texte = 'Le problème a été enregistré dans le journal d’erreurs. Réessayez dans un instant.'
+  if (isRouteErrorResponse(error)) {
+    if (error.status === 404) { titre = 'Page introuvable'; texte = typeof error.data === 'string' && error.data !== 'Page introuvable.' ? error.data : 'Cette page n’existe pas (ou plus).' }
+    else if (error.status === 403) { titre = 'Accès refusé'; texte = typeof error.data === 'string' ? error.data : 'Vous n’avez pas la permission d’ouvrir cette page.' }
+    else if (typeof error.data === 'string') texte = error.data
+  }
+  const contenu = (
+    <div className="max-w-2xl">
+      <h1 className="text-3xl font-extrabold text-marine">{titre}</h1>
+      <p className="mt-4 text-lg">{texte}</p>
+      <p className="mt-8"><a href="/admin" className="font-bold text-bleu underline underline-offset-4">Retour au tableau de bord</a></p>
+    </div>
+  )
+  return d ? <Shell {...d}>{contenu}</Shell> : <main className="mx-auto max-w-2xl px-6 py-20">{contenu}</main>
+}
+
+function Shell({ user, enAttente, aRelire, children }) {
   const badges = { enAttente, aRelire }
 
   return (
@@ -115,7 +139,7 @@ export default function AdminLayout({ loaderData }) {
           </Form>
         </header>
         <main className="mx-auto max-w-6xl px-6 py-10">
-          <Outlet />
+          {children}
         </main>
       </div>
     </div>

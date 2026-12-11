@@ -2,15 +2,19 @@ import { index, layout, prefix, route } from '@react-router/dev/routes'
 
 export default [
   // --- Site public (mise en page provisoire en attendant la maquette choisie) ---
-  index('routes/accueil.jsx'),
-  route('actualites', 'routes/site/actualites.jsx', { id: 'actualites' }),
-  route('actualites/archives', 'routes/site/actualites.jsx', { id: 'actualites-archives' }),
-  route('actualites/:slug', 'routes/site/actualite.jsx'),
-  // Chiens : une même liste pour trois pages, selon leur situation.
-  route('adopter', 'routes/site/chiens.jsx', { id: 'chiens-adopter' }),
-  route('nos-adoptes', 'routes/site/chiens.jsx', { id: 'chiens-adoptes' }),
-  route('ils-nous-ont-quittes', 'routes/site/chiens.jsx', { id: 'chiens-disparus' }),
-  route('chiens/:slug', 'routes/site/chien.jsx'),
+  layout('routes/site/layout.jsx', { id: 'site' }, [
+    index('routes/accueil.jsx'),
+    route('actualites', 'routes/site/actualites.jsx', { id: 'actualites' }),
+    route('actualites/archives', 'routes/site/actualites.jsx', { id: 'actualites-archives' }),
+    route('actualites/:slug', 'routes/site/actualite.jsx'),
+    // Chiens : une même liste pour trois pages, selon leur situation.
+    route('adopter', 'routes/site/chiens.jsx', { id: 'chiens-adopter' }),
+    route('nos-adoptes', 'routes/site/chiens.jsx', { id: 'chiens-adoptes' }),
+    route('ils-nous-ont-quittes', 'routes/site/chiens.jsx', { id: 'chiens-disparus' }),
+    route('chiens/:slug', 'routes/site/chien.jsx'),
+    // Toute autre adresse : « page introuvable », dans la mise en page du site.
+    route('*', 'routes/site/introuvable.jsx', { id: 'site-introuvable' }),
+  ]),
   // Fichiers de la médiathèque (servis depuis R2).
   route('media/*', 'routes/media.js'),
 
@@ -49,6 +53,8 @@ export default [
       route('erreurs', 'routes/admin/erreurs.jsx'),
       route('sauvegardes', 'routes/admin/sauvegardes.jsx'),
       route('sauvegardes/:nom', 'routes/admin/sauvegarde-telecharger.js'),
+      route('reglages', 'routes/admin/reglages.jsx'),
+      route('*', 'routes/site/introuvable.jsx', { id: 'admin-introuvable' }),
     ]),
   ]),
 ]

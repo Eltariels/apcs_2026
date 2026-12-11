@@ -2,7 +2,6 @@ import { Link } from 'react-router'
 import { listLive, mediaMap } from '~/lib/public.server.js'
 import { PUBLIC_CACHE_HEADERS } from '~/lib/cache.server.js'
 import { ARTICLE_CATEGORIES } from '~/content/types.js'
-import { SiteLayout } from '~/components/site/SiteLayout.jsx'
 import { ArticleCard } from '~/components/site/Article.jsx'
 
 // Liste des actualités (ou des archives, selon la route).
@@ -35,7 +34,7 @@ export default function Actualites({ loaderData }) {
     return `?${s}`
   }
   return (
-    <SiteLayout>
+    <>
       <div className="mx-auto max-w-5xl px-5 py-10">
         <h1 className="text-4xl font-extrabold text-marine">{archives ? 'Archives des actualités' : 'Actualités'}</h1>
         {!archives && (
@@ -70,6 +69,6 @@ export default function Actualites({ loaderData }) {
             : <a href="/actualites/archives" className="font-bold text-bleu underline underline-offset-4">Voir les archives</a>}
         </p>
       </div>
-    </SiteLayout>
+    </>
   )
 }

@@ -1,7 +1,6 @@
 import { data } from 'react-router'
 import { getLiveBySlug, mediaMap } from '~/lib/public.server.js'
 import { PUBLIC_CACHE_HEADERS } from '~/lib/cache.server.js'
-import { SiteLayout } from '~/components/site/SiteLayout.jsx'
 import { ArticleView, resume } from '~/components/site/Article.jsx'
 import { mediaUrl } from '~/lib/format.js'
 
@@ -42,8 +41,8 @@ export const meta = ({ loaderData: d }) => {
 
 export default function Actualite({ loaderData: d }) {
   return (
-    <SiteLayout>
+    <>
       <ArticleView article={d.article} medias={d.medias} date={d.date} archive={d.archive} />
-    </SiteLayout>
+    </>
   )
 }

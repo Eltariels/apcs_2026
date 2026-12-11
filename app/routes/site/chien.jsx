@@ -1,7 +1,6 @@
 import { data } from 'react-router'
 import { getLiveBySlug, mediaMap } from '~/lib/public.server.js'
 import { PUBLIC_CACHE_HEADERS } from '~/lib/cache.server.js'
-import { SiteLayout } from '~/components/site/SiteLayout.jsx'
 import { DogView, dogInfos } from '~/components/site/Dog.jsx'
 import { mediaUrl } from '~/lib/format.js'
 
@@ -37,8 +36,8 @@ export const meta = ({ loaderData: d }) => {
 
 export default function Chien({ loaderData: d }) {
   return (
-    <SiteLayout>
+    <>
       <DogView dog={d.dog} medias={d.medias} />
-    </SiteLayout>
+    </>
   )
 }
