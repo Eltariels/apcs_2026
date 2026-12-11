@@ -6,6 +6,26 @@ export const meta = () => [{ title: 'Aide · APCS' }]
 
 const FICHES = [
   {
+    titre: 'Ajouter un chien à l’adoption',
+    etapes: [
+      'Menu « Chiens », puis le bouton « + Nouveau chien ».',
+      'Donnez son nom et choisissez sa situation : « À l’adoption », « S.O.S – urgent » ou « Panier retraite ».',
+      'Remplissez ce que vous savez : race, sexe, date de naissance (même approximative), santé, caractère.',
+      'Dans « Photos », choisissez la photo principale, puis ajoutez d’autres photos.',
+      'Racontez son histoire, puis « Publier maintenant ». Il apparaît sur la page « Adopter » du site.',
+    ],
+    note: 'L’âge se calcule tout seul à partir de la date de naissance : pas besoin de le mettre à jour.',
+  },
+  {
+    titre: 'Un chien a été adopté',
+    etapes: [
+      'Menu « Chiens » : dans la colonne « Situation », choisissez « Adopté » directement dans la liste.',
+      'C’est enregistré tout de suite : il quitte la page « Adopter » et rejoint « Nos adoptés ».',
+      'La date d’adoption est notée automatiquement.',
+    ],
+    note: 'Même chose pour « Réservé » ou « Nous a quittés ». Rien n’est supprimé : sa fiche et ses photos restent.',
+  },
+  {
     titre: 'Publier une actualité',
     etapes: [
       'Menu « Actualités », puis le bouton « + Nouvelle actualité ».',

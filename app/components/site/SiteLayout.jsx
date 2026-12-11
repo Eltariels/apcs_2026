@@ -9,6 +9,8 @@ export function SiteLayout({ children }) {
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-5 py-4">
           <a href="/" className="text-2xl font-extrabold text-marine no-underline">APCS</a>
           <nav aria-label="Navigation principale" className="flex flex-wrap gap-5 text-lg font-semibold">
+            <a href="/adopter" className="text-encre no-underline hover:text-bleu">Adopter</a>
+            <a href="/nos-adoptes" className="text-encre no-underline hover:text-bleu">Nos adoptés</a>
             <a href="/actualites" className="text-encre no-underline hover:text-bleu">Actualités</a>
             <a href="tel:+33680248654" className="text-bleu no-underline">06 80 24 86 54</a>
           </nav>

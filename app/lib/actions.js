@@ -38,6 +38,7 @@ export const ACTION_LABELS = {
   'entry.unarchive': 'Désarchivage',
   'entry.discard': 'Modifications abandonnées',
   'entry.revision_restore': 'Ancienne version rétablie',
+  'entry.quick': 'Modification rapide',
   'entry.trash': 'Contenu mis à la corbeille',
   'entry.restore': 'Contenu restauré',
   'entry.delete': 'Contenu supprimé définitivement',
@@ -61,4 +62,5 @@ export const FIELD_LABELS = {
   dimensions: 'Dimensions',
   focalX: 'Point d’intérêt (horizontal, %)',
   focalY: 'Point d’intérêt (vertical, %)',
+  dogStatus: 'Situation',
 }

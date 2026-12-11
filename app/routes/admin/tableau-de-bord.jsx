@@ -3,7 +3,12 @@ import { and, count, desc, eq, gt, isNull } from 'drizzle-orm'
 import { currentUser } from '~/lib/auth.server.js'
 import { getDb, schema } from '~/lib/db.server.js'
 import { can } from '~/lib/permissions.js'
+import { countDogsBySituation } from '~/lib/public.server.js'
+import { CONTENT_TYPES } from '~/content/types.js'
 import { EntryStatus } from '~/components/EntryStatus.jsx'
+
+/** Lien d'édition d'un contenu selon son type. */
+const lienEdition = (e) => `${CONTENT_TYPES[e.type]?.admin ?? '/admin'}/${e.id}`
 import { Alert, Button, Card, PageHeader, formatDate } from '~/components/ui.jsx'
 
 export const meta = () => [{ title: 'Tableau de bord · APCS' }]
@@ -14,9 +19,9 @@ export async function loader({ context }) {
   const pasSupprime = isNull(schema.entries.deletedAt)
   const [parStatut, aRelire, mesBrouillons, comptes, enAttente, activite, erreurs, images] = await db.batch([
     db.select({ status: schema.entries.status, n: count() }).from(schema.entries).where(and(eq(schema.entries.type, 'article'), pasSupprime)).groupBy(schema.entries.status),
-    db.select({ id: schema.entries.id, title: schema.entries.title, updatedAt: schema.entries.updatedAt }).from(schema.entries)
+    db.select({ id: schema.entries.id, type: schema.entries.type, title: schema.entries.title, updatedAt: schema.entries.updatedAt }).from(schema.entries)
       .where(and(eq(schema.entries.status, 'pending'), pasSupprime)).orderBy(desc(schema.entries.updatedAt)).limit(5),
-    db.select({ id: schema.entries.id, title: schema.entries.title, status: schema.entries.status, updatedAt: schema.entries.updatedAt }).from(schema.entries)
+    db.select({ id: schema.entries.id, type: schema.entries.type, title: schema.entries.title, status: schema.entries.status, updatedAt: schema.entries.updatedAt }).from(schema.entries)
       .where(and(eq(schema.entries.authorId, user.id), pasSupprime)).orderBy(desc(schema.entries.updatedAt)).limit(5),
     db.select({ n: count() }).from(schema.users),
     db.select({ n: count() }).from(schema.users).where(eq(schema.users.status, 'pending')),
@@ -28,6 +33,7 @@ export async function loader({ context }) {
   return {
     nom: user.name,
     actus,
+    chiens: await countDogsBySituation(),
     images: images[0]?.n ?? 0,
     aRelire: can(user, 'content.publish') ? aRelire : [],
     mesBrouillons,
@@ -44,7 +50,10 @@ export default function TableauDeBord({ loaderData: d }) {
     <>
       <PageHeader title={`Bonjour ${d.nom.split(' ')[0]}`} description="Bienvenue dans le back-office de l’APCS.">
         {d.peutCreer && (
-          <Form method="post" action="/admin/actualites"><Button name="intent" value="create">+ Nouvelle actualité</Button></Form>
+          <div className="flex flex-wrap gap-3">
+            <Form method="post" action="/admin/chiens"><Button name="intent" value="create">+ Nouveau chien</Button></Form>
+            <Form method="post" action="/admin/actualites"><Button name="intent" value="create" variant="secondaire">+ Nouvelle actualité</Button></Form>
+          </div>
         )}
       </PageHeader>
 
@@ -59,7 +68,15 @@ export default function TableauDeBord({ loaderData: d }) {
         )}
       </div>
 
-      <div className="grid gap-6 md:grid-cols-3">
+      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+        <Card>
+          <h2 className="text-lg font-extrabold text-marine">Chiens en ligne</h2>
+          <p className="mt-2 text-4xl font-extrabold text-bleu">{(d.chiens.adoption ?? 0) + (d.chiens.sos ?? 0) + (d.chiens.retraite ?? 0)}</p>
+          <p className="text-sm text-discret">
+            à l’adoption, dont <b className={d.chiens.sos ? 'text-danger' : ''}>{d.chiens.sos ?? 0} S.O.S</b> · {d.chiens.reserve ?? 0} réservé(s) · {d.chiens.adopte ?? 0} adopté(s)
+          </p>
+          <Link to="/admin/chiens" className="mt-2 inline-block font-bold text-bleu underline underline-offset-4">Gérer les chiens</Link>
+        </Card>
         <Card>
           <h2 className="text-lg font-extrabold text-marine">Actualités</h2>
           <p className="mt-2 text-4xl font-extrabold text-bleu">{d.actus.published ?? 0}</p>
@@ -88,7 +105,7 @@ export default function TableauDeBord({ loaderData: d }) {
             <ul className="divide-y divide-bordure">
               {d.aRelire.map((e) => (
                 <li key={e.id} className="flex flex-wrap justify-between gap-2 py-3">
-                  <Link to={`/admin/actualites/${e.id}`} className="font-bold text-marine underline underline-offset-4">{e.title || 'Sans titre'}</Link>
+                  <Link to={lienEdition(e)} className="font-bold text-marine underline underline-offset-4">{e.title || 'Sans titre'}</Link>
                   <span className="text-sm text-discret">{formatDate(e.updatedAt)}</span>
                 </li>
               ))}
@@ -101,7 +118,7 @@ export default function TableauDeBord({ loaderData: d }) {
             <ul className="divide-y divide-bordure">
               {d.mesBrouillons.map((e) => (
                 <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                  <Link to={`/admin/actualites/${e.id}`} className="font-bold text-marine underline-offset-4 hover:underline">{e.title || 'Sans titre'}</Link>
+                  <Link to={lienEdition(e)} className="font-bold text-marine underline-offset-4 hover:underline">{e.title || 'Sans titre'}</Link>
                   <EntryStatus entry={e} />
                 </li>
               ))}

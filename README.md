@@ -23,6 +23,18 @@ Les inscriptions suivantes sont « en attente » jusqu'à validation par un admi
 | `npm run check` | tests **puis** build : à lancer avant chaque commit |
 | `npm run db:generate` | crée une migration après modification de `db/schema.js` |
 
+### Tester sans toucher à ses données
+
+La base locale de développement (`.wrangler/state`) contient tes propres comptes et contenus.
+Pour des essais (ou des tests automatisés), lancer le site sur une **base séparée** :
+
+```powershell
+npx wrangler d1 migrations apply apcs-db --local --persist-to .wrangler/test-state
+$env:APCS_STATE_DIR = '.wrangler/test-state'; npx react-router dev --port 5199
+```
+
+Supprimer le dossier `.wrangler/test-state` remet cette base de test à zéro.
+
 ## Organisation
 
 ```
@@ -63,8 +75,21 @@ tests/                       ← tests automatiques
   (retiré des listes, page toujours accessible et listée dans `/actualites/archives`).
 - Corbeille (30 jours), dupliquer, aperçu, sauvegarde automatique toutes les 30 s
   (ni dans l'historique ni dans le journal), référencement Google pré-rempli.
-- **Ajouter un type** (chiens, pages…) : le déclarer dans `app/content/types.js`, puis ajouter
+- **Ajouter un type** (pages…) : le déclarer dans `app/content/types.js`, puis ajouter
   ses routes dans `app/routes.js` en réutilisant `routes/admin/contenus.jsx` et `contenu.jsx`.
+  Types de champs : `text`, `textarea`, `richtext`, `select`, `date`, `boolean`, `image`, `gallery`.
+  Options d'un type : `section` (regroupe les champs à l'écran), `listField`, `thumbField`,
+  `quickFields` (modifiables en un clic depuis la liste), `summaryField`, `beforeSave` (règle automatique).
+
+## Chiens
+
+- Type `chien` (`app/content/types.js`, logique propre dans `app/content/dogs.js`).
+- **Situation** (à l'adoption, S.O.S, panier retraite, réservé, adopté, nous a quittés) distincte du
+  statut de publication ; modifiable **en un clic** depuis la liste. Passer à « Adopté » remplit la
+  date d'adoption (règle `dogBeforeSave`).
+- **Âge calculé** à partir de la date de naissance, jamais à mettre à jour à la main.
+- Pages publiques : `/adopter` (S.O.S en premier, filtres race et sexe), `/nos-adoptes`,
+  `/ils-nous-ont-quittes`, et la fiche `/chiens/:adresse` (galerie, caractère, santé, bouton « Appeler »).
 
 ## Médiathèque
 

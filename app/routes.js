@@ -6,6 +6,11 @@ export default [
   route('actualites', 'routes/site/actualites.jsx', { id: 'actualites' }),
   route('actualites/archives', 'routes/site/actualites.jsx', { id: 'actualites-archives' }),
   route('actualites/:slug', 'routes/site/actualite.jsx'),
+  // Chiens : une même liste pour trois pages, selon leur situation.
+  route('adopter', 'routes/site/chiens.jsx', { id: 'chiens-adopter' }),
+  route('nos-adoptes', 'routes/site/chiens.jsx', { id: 'chiens-adoptes' }),
+  route('ils-nous-ont-quittes', 'routes/site/chiens.jsx', { id: 'chiens-disparus' }),
+  route('chiens/:slug', 'routes/site/chien.jsx'),
   // Fichiers de la médiathèque (servis depuis R2).
   route('media/*', 'routes/media.js'),
 
@@ -28,6 +33,8 @@ export default [
       // Contenus (un même écran générique par type de contenu).
       route('actualites', 'routes/admin/contenus.jsx', { id: 'admin-actualites' }),
       route('actualites/:id', 'routes/admin/contenu.jsx', { id: 'admin-actualite' }),
+      route('chiens', 'routes/admin/contenus.jsx', { id: 'admin-chiens' }),
+      route('chiens/:id', 'routes/admin/contenu.jsx', { id: 'admin-chien' }),
 
       route('medias', 'routes/admin/medias.jsx'),
       route('medias/envoyer', 'routes/admin/medias-envoyer.js'),

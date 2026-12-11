@@ -24,12 +24,12 @@ export async function loader({ context }) {
 /** Menu du back-office. `permission` : rubrique visible seulement si autorisée. `bientot` : pas encore développée. */
 const MENU = [
   { titre: 'Général', items: [
-    { to: '/admin', label: 'Tableau de bord', end: true },
+    { to: '/admin', label: 'Tableau de bord', end: true, badge: 'aRelire' },
     { to: '/admin/aide', label: 'Comment faire ?' },
   ] },
   { titre: 'Contenus', items: [
-    { to: '/admin/actualites', label: 'Actualités', badge: 'aRelire' },
-    { label: 'Chiens', bientot: true },
+    { to: '/admin/chiens', label: 'Chiens' },
+    { to: '/admin/actualites', label: 'Actualités' },
     { label: 'Pages', bientot: true },
     { to: '/admin/medias', label: 'Médiathèque' },
   ] },

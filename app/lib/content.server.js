@@ -15,14 +15,32 @@ import { slugify } from '../content/slug.js'
 // utilisations des images et cache du site. Chaque nouveau type de contenu en profite.
 
 const MAX_REVISIONS = 30
+const MAX_GALLERY = 20
+const UUID = /^[0-9a-f-]{36}$/
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+
+/** Valeur vide d'un champ selon son type. @param {import('../content/types.js').FieldDef} f */
+function emptyValue(f) {
+  switch (f.type) {
+    case 'richtext': return EMPTY_DOC
+    case 'image': return null
+    case 'gallery': return []
+    case 'boolean': return false
+    case 'select': return f.options?.[0]?.value ?? ''
+    default: return ''
+  }
+}
 
 /** Contenu vide d'un type. @param {import('../content/types.js').ContentType} type */
 export function emptyContent(type) {
   const c = { slug: '' }
-  for (const f of [...type.fields, ...SEO_FIELDS]) {
-    c[f.name] = f.type === 'richtext' ? EMPTY_DOC : f.type === 'image' ? null : f.type === 'select' ? (f.options?.[0]?.value ?? '') : ''
-  }
+  for (const f of [...type.fields, ...SEO_FIELDS]) c[f.name] = emptyValue(f)
   return c
+}
+
+/** Applique la règle automatique du type (ex. date d'adoption), s'il en a une. */
+function applyBeforeSave(type, content) {
+  return type.beforeSave ? type.beforeSave(content) : content
 }
 
 /**
@@ -43,7 +61,18 @@ export function parseContent(type, form) {
       content[f.name] = doc
     } else if (f.type === 'image') {
       const id = String(raw ?? '')
-      content[f.name] = /^[0-9a-f-]{36}$/.test(id) ? id : null
+      content[f.name] = UUID.test(id) ? id : null
+    } else if (f.type === 'gallery') {
+      // Plusieurs champs cachés du même nom, dans l'ordre choisi ; sans doublon.
+      const ids = [...new Set(form.getAll(f.name).map(String).filter((v) => UUID.test(v)))]
+      if (ids.length > MAX_GALLERY) errors[f.name] = `${MAX_GALLERY} photos maximum.`
+      content[f.name] = ids.slice(0, MAX_GALLERY)
+    } else if (f.type === 'boolean') {
+      content[f.name] = raw === '1' || raw === 'on'
+    } else if (f.type === 'date') {
+      const v = String(raw ?? '').trim()
+      if (v && !DATE.test(v)) errors[f.name] = 'Date invalide.'
+      content[f.name] = DATE.test(v) ? v : ''
     } else if (f.type === 'select') {
       const v = String(raw ?? '')
       content[f.name] = f.options?.some((o) => o.value === v) ? v : (f.options?.[0]?.value ?? '')
@@ -62,7 +91,11 @@ export function missingRequired(type, content) {
   for (const f of type.fields) {
     if (!f.required) continue
     const v = content[f.name]
-    const vide = f.type === 'richtext' ? isDocEmpty(v) : f.type === 'image' ? !v : !String(v ?? '').trim()
+    const vide = f.type === 'richtext' ? isDocEmpty(v)
+      : f.type === 'image' ? !v
+      : f.type === 'gallery' ? !(Array.isArray(v) && v.length)
+      : f.type === 'boolean' ? false
+      : !String(v ?? '').trim()
     if (vide) manquants[f.name] = 'Obligatoire pour publier.'
   }
   return manquants
@@ -86,11 +119,14 @@ function label(type, title) {
 /** Met à jour la table des utilisations d'images pour ce contenu. */
 async function syncMediaUsage(type, entry) {
   const db = getDb()
-  const imageFields = [...type.fields, ...SEO_FIELDS].filter((f) => f.type === 'image')
+  const imageFields = [...type.fields, ...SEO_FIELDS].filter((f) => f.type === 'image' || f.type === 'gallery')
   const ids = new Map()
   for (const version of [entry.data, entry.draft]) {
     if (!version) continue
-    for (const f of imageFields) if (version[f.name]) ids.set(version[f.name], f.label)
+    for (const f of imageFields) {
+      const valeurs = f.type === 'gallery' ? (Array.isArray(version[f.name]) ? version[f.name] : []) : [version[f.name]]
+      for (const id of valeurs) if (id && !ids.has(id)) ids.set(id, f.label)
+    }
   }
   await db.delete(schema.mediaUsage).where(and(eq(schema.mediaUsage.entityType, type.id), eq(schema.mediaUsage.entityId, entry.id)))
   if (!ids.size || entry.deletedAt) return
@@ -157,6 +193,7 @@ export async function saveEntry(request, user, entryId, { intent, version, conte
   }
 
   const now = Date.now()
+  if (content) content = applyBeforeSave(type, content)
   const result = transition(entry, intent, { content, now, publishAt, canPublish: can(user, 'content.publish') })
   if ('error' in result) return { error: result.error }
   const patch = result.patch
@@ -208,6 +245,44 @@ export async function saveEntry(request, user, entryId, { intent, version, conte
     details: intent === 'schedule' ? { publication: new Date(next.publishAt).toISOString() } : undefined,
   })
   return { ok, entry: next }
+}
+
+/**
+ * Modification « en un clic » d'un champ depuis la liste (ex. situation d'un chien).
+ * S'applique à la fois à la version en ligne et au brouillon, sans republier le reste.
+ * Le type doit l'autoriser (quickFields).
+ */
+export async function setQuickField(request, user, entryId, field, value) {
+  const db = getDb()
+  const entry = await getEntry(entryId)
+  if (!entry || entry.deletedAt) return { error: 'Contenu introuvable.' }
+  const type = getContentType(entry.type)
+  const def = type.fields.find((f) => f.name === field)
+  if (!def || !type.quickFields?.includes(field)) return { error: 'Ce champ ne se modifie pas depuis la liste.' }
+  if (def.type === 'select' && !def.options?.some((o) => o.value === value)) return { error: 'Valeur invalide.' }
+  if (!canEdit(user, entry)) return { error: 'Vous ne pouvez modifier que vos propres contenus.' }
+  // Changer une fiche en ligne modifie le site : réservé à ceux qui peuvent publier.
+  if (entry.data && !can(user, 'content.publish')) return { error: 'Seul un éditeur peut modifier un contenu en ligne.' }
+
+  const avant = (entry.draft ?? entry.data)?.[field]
+  if (avant === value) return { ok: 'Aucune modification.' }
+  const maj = (v) => (v ? applyBeforeSave(type, { ...v, [field]: value }) : v)
+  const now = Date.now()
+  const next = { ...entry, data: maj(entry.data), draft: maj(entry.draft), version: entry.version + 1, lastEditorId: user.id, updatedAt: now }
+  const res = await db.update(schema.entries)
+    .set({ data: next.data, draft: next.draft, version: next.version, lastEditorId: user.id, updatedAt: now })
+    .where(and(eq(schema.entries.id, entry.id), eq(schema.entries.version, entry.version)))
+  if (res?.meta && res.meta.changes === 0) return { error: 'Quelqu’un vient de modifier ce contenu : rechargez la page.' }
+
+  if (entry.data) await bumpCacheVersion()
+  await addRevision(next, 'save', next.draft ?? next.data, user)
+  const libelle = (v) => def.options?.find((o) => o.value === v)?.label ?? v
+  await logActivity(request, {
+    user, action: 'entry.quick', entityType: type.id, entityId: entry.id,
+    summary: `${user.name} a passé ${label(type, entry.title)} à « ${libelle(value)} »`,
+    details: { [field]: { avant: libelle(avant), apres: libelle(value) } },
+  })
+  return { ok: `${entry.title || 'Sans titre'} : ${libelle(value)}.`, version: next.version }
 }
 
 /** Corbeille, restauration, suppression définitive. */

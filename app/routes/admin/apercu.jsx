@@ -4,9 +4,10 @@ import { currentUser, requireUserMiddleware } from '~/lib/auth.server.js'
 import { getDb, schema } from '~/lib/db.server.js'
 import { canEdit } from '~/lib/content.server.js'
 import { mediaMap } from '~/lib/public.server.js'
-import { getContentType } from '~/content/types.js'
+import { getContentType, serializableType } from '~/content/types.js'
 import { SiteLayout } from '~/components/site/SiteLayout.jsx'
 import { ArticleView } from '~/components/site/Article.jsx'
+import { DogView } from '~/components/site/Dog.jsx'
 
 // Aperçu d'un contenu tel qu'il apparaîtra sur le site (version de travail).
 
@@ -21,8 +22,8 @@ export async function loader({ params, context }) {
   const type = getContentType(entry.type)
   const contenu = entry.draft ?? entry.data
   return {
-    type, id: entry.id, contenu,
-    medias: await mediaMap([contenu.cover]),
+    type: serializableType(type), id: entry.id, contenu,
+    medias: await mediaMap([contenu.cover, ...(contenu.gallery ?? [])]),
     date: entry.publishedAt ?? entry.publishAt ?? Date.now(),
     enLigne: !!entry.data, aDesModifs: !!entry.draft && !!entry.data,
   }
@@ -38,7 +39,9 @@ export default function Apercu({ loaderData: d }) {
         <a href={`${d.type.admin}/${d.id}`} className="rounded-full bg-marine px-5 py-2.5 text-white no-underline">← Retour à l’édition</a>
       </div>
       <SiteLayout>
-        <ArticleView article={d.contenu} medias={d.medias} date={d.date} />
+        {d.type.id === 'chien'
+          ? <DogView dog={d.contenu} medias={d.medias} />
+          : <ArticleView article={d.contenu} medias={d.medias} date={d.date} />}
       </SiteLayout>
     </>
   )

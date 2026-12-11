@@ -1,25 +1,30 @@
 import { useEffect, useState } from 'react'
-import { data, Form, Link, redirect, useNavigation, useSearchParams } from 'react-router'
-import { and, count, desc, eq, inArray, isNotNull, isNull, like, ne, or, sql } from 'drizzle-orm'
+import { data, Form, Link, redirect, useFetcher, useNavigation, useSearchParams } from 'react-router'
+import { and, count, desc, eq, inArray, isNotNull, isNull, like, ne, sql } from 'drizzle-orm'
 import { currentUser } from '~/lib/auth.server.js'
 import { getDb, schema } from '~/lib/db.server.js'
 import { assertSameOrigin } from '~/lib/request.server.js'
-import { canEdit, createEntry, saveEntry, trashEntries } from '~/lib/content.server.js'
+import { canEdit, createEntry, saveEntry, setQuickField, trashEntries } from '~/lib/content.server.js'
+import { mediaMap } from '~/lib/public.server.js'
 import { can } from '~/lib/permissions.js'
-import { STATUS_LABELS, typeFromAdminUrl } from '~/content/types.js'
+import { STATUS_LABELS, getField, serializableType, typeFromAdminUrl } from '~/content/types.js'
+import { focalPosition, mediaUrl } from '~/lib/format.js'
 import { EntryStatus } from '~/components/EntryStatus.jsx'
-import { useActionToast } from '~/components/Toast.jsx'
+import { useActionToast, useToast } from '~/components/Toast.jsx'
 import { Alert, Button, Card, PageHeader, formatDate } from '~/components/ui.jsx'
 
-// Liste générique des contenus d'un type (actualités, et plus tard chiens, pages…).
+// Liste générique des contenus d'un type (actualités, chiens…).
 
 export const meta = ({ loaderData }) => [{ title: `${loaderData?.type.label ?? 'Contenus'} · APCS` }]
 
 const PAR_PAGE = 30
 const FILTRES = [
   ['', 'Tous'], ['draft', 'Brouillons'], ['pending', 'En relecture'], ['scheduled', 'Programmés'],
-  ['published', 'Publiés'], ['archived', 'Archivés'], ['corbeille', 'Corbeille'],
+  ['published', 'En ligne'], ['archived', 'Archivés'], ['corbeille', 'Corbeille'],
 ]
+
+/** Valeur d'un champ dans la version de travail (ou en ligne), lue directement en SQL. */
+const champJson = (nom) => sql`json_extract(coalesce(${schema.entries.draft}, ${schema.entries.data}), ${`$.${nom}`})`
 
 export async function loader({ request, context }) {
   const user = currentUser(context)
@@ -28,6 +33,8 @@ export async function loader({ request, context }) {
   const statut = p.get('statut') ?? ''
   const q = (p.get('q') ?? '').trim().replace(/[%_]/g, '')
   const page = Math.max(1, Number(p.get('page')) || 1)
+  const listField = type.listField ? getField(type, type.listField) : null
+  const valeurFiltre = listField?.options?.some((o) => o.value === p.get('f')) ? p.get('f') : ''
 
   const conds = [eq(schema.entries.type, type.id)]
   if (statut === 'corbeille') conds.push(isNotNull(schema.entries.deletedAt))
@@ -37,14 +44,16 @@ export async function loader({ request, context }) {
     else conds.push(ne(schema.entries.status, 'archived')) // « Tous » : sans les archives
   }
   if (q) conds.push(like(schema.entries.title, `%${q}%`))
+  if (valeurFiltre) conds.push(sql`${champJson(listField.name)} = ${valeurFiltre}`)
 
   const db = getDb()
   const [items, total, parStatut, corbeille] = await db.batch([
     db.select({
       id: schema.entries.id, title: schema.entries.title, status: schema.entries.status, slug: schema.entries.slug,
       draft: sql`${schema.entries.draft} IS NOT NULL`.as('a_brouillon'), data: sql`${schema.entries.data} IS NOT NULL`.as('a_ligne'),
-      category: sql`json_extract(coalesce(${schema.entries.draft}, ${schema.entries.data}), '$.category')`.as('categorie'),
-      authorId: schema.entries.authorId, authorName: schema.users.name,
+      valeur: (listField ? champJson(listField.name) : sql`null`).as('valeur'),
+      vignette: (type.thumbField ? champJson(type.thumbField) : sql`null`).as('vignette'),
+      authorId: schema.entries.authorId, authorName: schema.users.name, version: schema.entries.version,
       publishAt: schema.entries.publishAt, publishedAt: schema.entries.publishedAt, updatedAt: schema.entries.updatedAt, deletedAt: schema.entries.deletedAt,
     }).from(schema.entries).leftJoin(schema.users, eq(schema.entries.authorId, schema.users.id))
       .where(and(...conds)).orderBy(desc(schema.entries.updatedAt)).limit(PAR_PAGE).offset((page - 1) * PAR_PAGE),
@@ -57,10 +66,19 @@ export async function loader({ request, context }) {
   compteurs[''] = parStatut.filter((r) => r.status !== 'archived').reduce((s, r) => s + r.n, 0)
   compteurs.corbeille = corbeille[0]?.n ?? 0
   const n = total[0]?.n ?? 0
+  const vignettes = await mediaMap(items.map((e) => e.vignette))
 
   return {
-    type, statut, q, page, pages: Math.max(1, Math.ceil(n / PAR_PAGE)), compteurs,
-    items: items.map((e) => ({ ...e, modifiable: canEdit(user, e) })),
+    type: serializableType(type), statut, q, page, valeurFiltre, pages: Math.max(1, Math.ceil(n / PAR_PAGE)), compteurs,
+    items: items.map((e) => {
+      const m = vignettes[e.vignette]
+      return {
+        ...e, modifiable: canEdit(user, e),
+        vignette: m ? { keyThumb: m.keyThumb, focalX: m.focalX, focalY: m.focalY } : null,
+        // Modifier en un clic une fiche en ligne est réservé à ceux qui peuvent publier.
+        rapide: canEdit(user, e) && (!e.data || can(user, 'content.publish')),
+      }
+    }),
     droits: { creer: can(user, 'content.create'), publier: can(user, 'content.publish'), supprimer: can(user, 'content.delete') },
   }
 }
@@ -75,6 +93,11 @@ export async function action({ request, context }) {
   if (intent === 'create') {
     const entry = await createEntry(request, user, type.id)
     throw redirect(`${type.admin}/${entry.id}`)
+  }
+
+  if (intent === 'quick') {
+    const r = await setQuickField(request, user, String(form.get('id')), String(form.get('field')), String(form.get('value')))
+    return r.error ? data(r, { status: 400 }) : r
   }
 
   const ids = form.getAll('ids').map(String).slice(0, 100)
@@ -100,8 +123,33 @@ export async function action({ request, context }) {
   return data({ error: 'Action inconnue.' }, { status: 400 })
 }
 
+/** Liste déroulante qui enregistre immédiatement (ex. situation d'un chien). */
+function ChoixRapide({ item, field }) {
+  const fetcher = useFetcher()
+  const toast = useToast()
+  useEffect(() => {
+    if (fetcher.state !== 'idle' || !fetcher.data) return
+    if (fetcher.data.ok) toast(fetcher.data.ok)
+    if (fetcher.data.error) toast(fetcher.data.error, 'erreur')
+  }, [fetcher.state, fetcher.data, toast])
+  const valeur = fetcher.formData?.get('value') ?? item.valeur
+  return (
+    <fetcher.Form method="post">
+      <input type="hidden" name="intent" value="quick" />
+      <input type="hidden" name="id" value={item.id} />
+      <input type="hidden" name="field" value={field.name} />
+      <label className="sr-only" htmlFor={`rapide-${item.id}`}>{field.label} de {item.title || 'Sans titre'}</label>
+      <select id={`rapide-${item.id}`} name="value" value={valeur ?? ''} disabled={fetcher.state !== 'idle'}
+        onChange={(e) => fetcher.submit(e.currentTarget.form)}
+        className="min-h-11 rounded-lg border-2 border-bordure bg-white px-2 font-semibold">
+        {field.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+    </fetcher.Form>
+  )
+}
+
 export default function Contenus({ loaderData, actionData }) {
-  const { type, statut, q, page, pages, compteurs, items, droits } = loaderData
+  const { type, statut, q, page, pages, compteurs, items, droits, valeurFiltre } = loaderData
   const [params] = useSearchParams()
   const [coches, setCoches] = useState(/** @type {string[]} */ ([]))
   const busy = useNavigation().state === 'submitting'
@@ -110,6 +158,9 @@ export default function Contenus({ loaderData, actionData }) {
   const lien = (changes) => { const s = new URLSearchParams(params); for (const [k, v] of Object.entries(changes)) v ? s.set(k, v) : s.delete(k); return `?${s}` }
   const corbeille = statut === 'corbeille'
   const basculer = (id) => setCoches((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]))
+  const listField = type.listField ? type.fields.find((f) => f.name === type.listField) : null
+  const rapide = listField && type.quickFields?.includes(listField.name)
+  const libelle = (v) => listField?.options?.find((o) => o.value === v)?.label ?? ''
 
   return (
     <>
@@ -119,7 +170,7 @@ export default function Contenus({ loaderData, actionData }) {
         )}
       </PageHeader>
 
-      <nav aria-label="Filtrer par statut" className="mb-5 flex flex-wrap gap-2">
+      <nav aria-label="Filtrer par statut de publication" className="mb-4 flex flex-wrap gap-2">
         {FILTRES.map(([v, l]) => (
           <Link key={v} to={lien({ statut: v, page: '' })} aria-current={statut === v ? 'page' : undefined}
             className={`min-h-11 rounded-full px-4 py-2.5 font-bold no-underline ${statut === v ? 'bg-marine text-white' : 'border-2 border-bordure bg-white text-marine'}`}>
@@ -128,69 +179,95 @@ export default function Contenus({ loaderData, actionData }) {
         ))}
       </nav>
 
-      <Form method="get" className="mb-5 flex flex-wrap items-end gap-3">
-        {statut && <input type="hidden" name="statut" value={statut} />}
-        <label className="flex flex-col gap-1.5 font-bold">Rechercher un titre
-          <input type="search" name="q" defaultValue={q} className="min-h-12 w-80 max-w-full rounded-xl border-2 border-bordure bg-white px-4 font-normal" />
-        </label>
-        <Button type="submit" variant="secondaire">Rechercher</Button>
-      </Form>
+      <div className="mb-5 flex flex-wrap items-end gap-x-6 gap-y-3">
+        <Form method="get" className="flex flex-wrap items-end gap-3">
+          {statut && <input type="hidden" name="statut" value={statut} />}
+          {listField && (
+            <label className="flex flex-col gap-1.5 font-bold">{listField.label}
+              <select name="f" defaultValue={valeurFiltre} className="min-h-12 rounded-xl border-2 border-bordure bg-white px-3 font-normal">
+                <option value="">Toutes</option>
+                {listField.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </label>
+          )}
+          <label className="flex flex-col gap-1.5 font-bold">Rechercher un {type.id === 'chien' ? 'nom' : 'titre'}
+            <input type="search" name="q" defaultValue={q} className="min-h-12 w-72 max-w-full rounded-xl border-2 border-bordure bg-white px-4 font-normal" />
+          </label>
+          <Button type="submit" variant="secondaire">Filtrer</Button>
+        </Form>
+      </div>
 
       {actionData?.error && <div className="mb-5"><Alert type="erreur">{actionData.error}</Alert></div>}
 
       {items.length === 0 ? (
-        <Card><p className="text-discret">{q ? 'Aucun résultat.' : corbeille ? 'La corbeille est vide.' : `Aucun contenu ici pour le moment.`}</p></Card>
+        <Card><p className="text-discret">{q || valeurFiltre ? 'Aucun résultat.' : corbeille ? 'La corbeille est vide.' : 'Aucun contenu ici pour le moment.'}</p></Card>
       ) : (
-        <Form method="post" onSubmit={(e) => {
-          const v = /** @type {any} */ (e.nativeEvent).submitter?.value
-          if (v === 'delete' && !confirm('Supprimer définitivement ? Ce n’est pas réversible.')) e.preventDefault()
-        }}>
-          {(droits.publier || droits.supprimer) && (
-            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-bordure bg-white px-4 py-3">
-              <span className="mr-auto text-discret">{coches.length ? `${coches.length} sélectionné${coches.length > 1 ? 's' : ''}` : 'Cochez des lignes pour agir sur plusieurs à la fois.'}</span>
-              {corbeille ? (
-                droits.supprimer && <>
-                  <Button name="intent" value="restore" variant="secondaire" disabled={busy || !coches.length} className="min-h-11">Restaurer</Button>
-                  <Button name="intent" value="delete" variant="danger" disabled={busy || !coches.length} className="min-h-11">Supprimer définitivement</Button>
-                </>
-              ) : (
-                <>
-                  {droits.publier && statut !== 'archived' && <Button name="intent" value="archive" variant="secondaire" disabled={busy || !coches.length} className="min-h-11">Archiver</Button>}
-                  {droits.publier && statut === 'archived' && <Button name="intent" value="unarchive" variant="secondaire" disabled={busy || !coches.length} className="min-h-11">Désarchiver</Button>}
-                  {droits.supprimer && <Button name="intent" value="trash" variant="danger" disabled={busy || !coches.length} className="min-h-11">Mettre à la corbeille</Button>}
-                </>
-              )}
-            </div>
-          )}
+        <>
+          {/* Formulaire des actions groupées (les cases à cocher y sont rattachées par form="selection"). */}
+          <Form id="selection" method="post" onSubmit={(e) => {
+            const v = /** @type {any} */ (e.nativeEvent).submitter?.value
+            if (v === 'delete' && !confirm('Supprimer définitivement ? Ce n’est pas réversible.')) e.preventDefault()
+          }}>
+            {(droits.publier || droits.supprimer) && (
+              <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-bordure bg-white px-4 py-3">
+                <span className="mr-auto text-discret">{coches.length ? `${coches.length} sélectionné${coches.length > 1 ? 's' : ''}` : 'Cochez des lignes pour agir sur plusieurs à la fois.'}</span>
+                {corbeille ? (
+                  droits.supprimer && <>
+                    <Button name="intent" value="restore" variant="secondaire" disabled={busy || !coches.length} className="min-h-11">Restaurer</Button>
+                    <Button name="intent" value="delete" variant="danger" disabled={busy || !coches.length} className="min-h-11">Supprimer définitivement</Button>
+                  </>
+                ) : (
+                  <>
+                    {droits.publier && statut !== 'archived' && <Button name="intent" value="archive" variant="secondaire" disabled={busy || !coches.length} className="min-h-11">Archiver</Button>}
+                    {droits.publier && statut === 'archived' && <Button name="intent" value="unarchive" variant="secondaire" disabled={busy || !coches.length} className="min-h-11">Désarchiver</Button>}
+                    {droits.supprimer && <Button name="intent" value="trash" variant="danger" disabled={busy || !coches.length} className="min-h-11">Mettre à la corbeille</Button>}
+                  </>
+                )}
+              </div>
+            )}
+          </Form>
 
           <Card className="overflow-x-auto p-0">
-            <table className="w-full min-w-[760px] text-left">
+            <table className="w-full min-w-[820px] text-left">
               <thead className="border-b border-bordure bg-fond text-sm text-discret">
                 <tr>
                   <th className="w-12 px-4 py-3"><span className="sr-only">Sélection</span></th>
-                  <th className="px-4 py-3">Titre</th><th className="px-4 py-3">Statut</th>
-                  <th className="px-4 py-3">Auteur</th><th className="px-4 py-3">Date</th>
+                  <th className="px-4 py-3">{type.id === 'chien' ? 'Nom' : 'Titre'}</th>
+                  {listField && <th className="px-4 py-3">{listField.label}</th>}
+                  <th className="px-4 py-3">Publication</th>
+                  <th className="px-4 py-3">Date</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-bordure">
                 {items.map((e) => (
                   <tr key={e.id} className={coches.includes(e.id) ? 'bg-ciel/50' : ''}>
                     <td className="px-4 py-3">
-                      <input type="checkbox" name="ids" value={e.id} checked={coches.includes(e.id)} onChange={() => basculer(e.id)}
+                      <input type="checkbox" form="selection" name="ids" value={e.id} checked={coches.includes(e.id)} onChange={() => basculer(e.id)}
                         aria-label={`Sélectionner ${e.title || 'Sans titre'}`} className="size-5 accent-bleu" />
                     </td>
                     <td className="px-4 py-3">
-                      {e.modifiable && !corbeille
-                        ? <Link to={`${type.admin}/${e.id}`} className="font-bold text-marine underline-offset-4 hover:underline">{e.title || 'Sans titre'}</Link>
-                        : <span className="font-bold">{e.title || 'Sans titre'}</span>}
-                      {!!e.draft && !!e.data && <span className="ml-2 text-sm font-semibold text-alerte">· modifications non publiées</span>}
-                      {e.category && <span className="block text-sm text-discret">{type.fields.find((f) => f.name === 'category')?.options?.find((o) => o.value === e.category)?.label}</span>}
+                      <div className="flex items-center gap-3">
+                        {type.thumbField && (e.vignette
+                          ? <img src={mediaUrl(e.vignette.keyThumb)} alt="" className="size-14 flex-none rounded-lg object-cover" style={{ objectPosition: focalPosition(e.vignette) }} />
+                          : <span className="size-14 flex-none rounded-lg bg-fond" aria-hidden="true" />)}
+                        <div className="min-w-0">
+                          {e.modifiable && !corbeille
+                            ? <Link to={`${type.admin}/${e.id}`} className="font-bold text-marine underline-offset-4 hover:underline">{e.title || 'Sans titre'}</Link>
+                            : <span className="font-bold">{e.title || 'Sans titre'}</span>}
+                          {!!e.draft && !!e.data && <span className="block text-sm font-semibold text-alerte">modifications non publiées</span>}
+                          <span className="block text-sm text-discret">par {e.authorName ?? '—'}</span>
+                        </div>
+                      </div>
                     </td>
+                    {listField && (
+                      <td className="px-4 py-3">
+                        {rapide && e.rapide && !corbeille ? <ChoixRapide item={e} field={listField} /> : <span className="font-semibold">{libelle(e.valeur)}</span>}
+                      </td>
+                    )}
                     <td className="px-4 py-3"><EntryStatus entry={e} /></td>
-                    <td className="px-4 py-3 text-sm">{e.authorName ?? '—'}</td>
                     <td className="px-4 py-3 text-sm">
                       {e.status === 'scheduled' ? <>Prévu le {formatDate(e.publishAt)}</>
-                        : e.publishedAt ? <>Publié le {formatDate(e.publishedAt, false)}</>
+                        : e.publishedAt ? <>En ligne depuis le {formatDate(e.publishedAt, false)}</>
                         : <>Modifié le {formatDate(e.updatedAt)}</>}
                     </td>
                   </tr>
@@ -198,11 +275,11 @@ export default function Contenus({ loaderData, actionData }) {
               </tbody>
             </table>
           </Card>
-        </Form>
+        </>
       )}
 
       {corbeille && <p className="mt-4 text-sm text-discret">Les contenus restent 30 jours dans la corbeille, puis sont supprimés automatiquement.</p>}
-      {statut === 'archived' && <p className="mt-4 text-sm text-discret">Les contenus archivés ne sont plus dans les listes du site, mais leur page reste accessible (et ils figurent dans la page « Archives »).</p>}
+      {statut === 'archived' && <p className="mt-4 text-sm text-discret">Les contenus archivés ne sont plus dans les listes du site, mais leur page reste accessible.</p>}
 
       {pages > 1 && (
         <nav aria-label="Pagination" className="mt-6 flex items-center justify-center gap-4">

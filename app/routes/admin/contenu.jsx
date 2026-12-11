@@ -6,11 +6,11 @@ import { getDb, schema } from '~/lib/db.server.js'
 import { assertSameOrigin } from '~/lib/request.server.js'
 import { canEdit, createEntry, parseContent, restoreRevision, saveEntry, trashEntries } from '~/lib/content.server.js'
 import { can } from '~/lib/permissions.js'
-import { SEO_FIELDS, typeFromAdminUrl } from '~/content/types.js'
+import { SEO_FIELDS, serializableType, typeFromAdminUrl } from '~/content/types.js'
 import { slugify } from '~/content/slug.js'
 import { docToText, truncate } from '~/content/richtext.js'
 import { msToParisLocal, parisLocalToMs } from '~/lib/dates.js'
-import { MediaPicker } from '~/components/MediaPicker.jsx'
+import { GalleryPicker, MediaPicker } from '~/components/MediaPicker.jsx'
 import { RichTextEditor } from '~/components/RichTextEditor.jsx'
 import { EntryStatus } from '~/components/EntryStatus.jsx'
 import { useActionToast } from '~/components/Toast.jsx'
@@ -33,7 +33,8 @@ export async function loader({ request, params, context }) {
   if (!canEdit(user, entry)) throw data('Vous ne pouvez modifier que vos propres contenus.', { status: 403 })
 
   const contenu = entry.draft ?? entry.data
-  const imageIds = [...type.fields, ...SEO_FIELDS].filter((f) => f.type === 'image').map((f) => contenu[f.name]).filter(Boolean)
+  const imageIds = [...new Set([...type.fields, ...SEO_FIELDS].flatMap((f) =>
+    f.type === 'image' ? [contenu[f.name]] : f.type === 'gallery' ? (contenu[f.name] ?? []) : []).filter(Boolean))]
   const userIds = [entry.authorId, entry.lastEditorId].filter(Boolean)
   const [medias, personnes, versions] = await db.batch([
     db.select().from(schema.media).where(inArray(schema.media.id, imageIds.length ? imageIds : ['-'])),
@@ -43,7 +44,7 @@ export async function loader({ request, params, context }) {
   ])
   const noms = Object.fromEntries(personnes.map((p) => [p.id, p.name]))
   return {
-    type,
+    type: serializableType(type),
     entry: {
       id: entry.id, status: entry.status, slug: entry.slug, version: entry.version,
       publishAt: entry.publishAt, publishedAt: entry.publishedAt, archivedAt: entry.archivedAt,
@@ -128,7 +129,8 @@ export default function Contenu({ loaderData, actionData }) {
   const [titre, setTitre] = useState(contenu.title ?? '')
   const [slug, setSlug] = useState(contenu.slug ?? '')
   const [slugManuel, setSlugManuel] = useState(!!contenu.slug || entry.enLigne)
-  const [seo, setSeo] = useState({ titre: contenu.seoTitle ?? '', desc: contenu.seoDescription ?? '', resume: contenu.excerpt ?? '' })
+  const champResume = type.summaryField
+  const [seo, setSeo] = useState({ titre: contenu.seoTitle ?? '', desc: contenu.seoDescription ?? '', resume: (champResume && contenu[champResume]) || '' })
   const [programmer, setProgrammer] = useState(false)
 
   // Sauvegarde automatique toutes les 30 secondes s'il y a des modifications.
@@ -154,26 +156,62 @@ export default function Contenu({ loaderData, actionData }) {
   const adresse = slugManuel ? slug : slugify(titre)
   const peutPublier = droits.publier
   const s = entry.status
-  const texteResume = seo.resume || truncate(docToText(contenu.body), 155)
+  const texteResume = seo.resume || truncate(docToText(contenu.body ?? null), 155)
 
+  /** Aide + erreur sous un champ. */
+  const aide = (f) => (
+    <>
+      {f.hint && !e[f.name] && <p id={`${f.name}-aide`} className="text-sm text-discret">{f.hint}</p>}
+      {e[f.name] && <p id={`${f.name}-aide`} className="font-semibold text-danger">{e[f.name]}</p>}
+    </>
+  )
+  const decrit = (f) => (f.hint || e[f.name] ? `${f.name}-aide` : undefined)
+  const obligatoire = (f) => f.required && <span className="font-normal text-discret"> (obligatoire pour publier)</span>
+
+  /** Affiche le bon champ selon son type. */
   const champ = (f) => {
-    if (f.type === 'richtext') return <RichTextEditor key={f.name} name={f.name} label={f.label} defaultValue={contenu[f.name]} error={e[f.name]} hint={f.hint} />
-    if (f.type === 'image') return <MediaPicker key={f.name} name={f.name} label={f.label} hint={f.hint} value={medias[contenu[f.name]] ?? null} peutEnvoyer={droits.envoyer} />
-    if (f.type === 'select') return (
-      <div key={f.name} className="flex flex-col gap-1.5">
-        <label htmlFor={f.name} className="font-bold">{f.label}</label>
-        <select id={f.name} name={f.name} defaultValue={contenu[f.name]} className="min-h-12 rounded-xl border-2 border-bordure bg-white px-3 text-lg">
-          {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
-      </div>
-    )
+    switch (f.type) {
+      case 'richtext':
+        return <RichTextEditor key={f.name} name={f.name} label={f.label} defaultValue={contenu[f.name]} error={e[f.name]} hint={f.hint} />
+      case 'image':
+        return <MediaPicker key={f.name} name={f.name} label={f.label} hint={f.hint} error={e[f.name]} value={medias[contenu[f.name]] ?? null} peutEnvoyer={droits.envoyer} />
+      case 'gallery':
+        return <GalleryPicker key={f.name} name={f.name} label={f.label} hint={f.hint}
+          value={(contenu[f.name] ?? []).map((id) => medias[id]).filter(Boolean)} peutEnvoyer={droits.envoyer} />
+      case 'boolean':
+        return (
+          <label key={f.name} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border-2 border-bordure bg-white px-4">
+            <input type="checkbox" name={f.name} value="1" defaultChecked={!!contenu[f.name]} className="size-6 accent-bleu" />
+            <span className="font-semibold">{f.label}</span>
+          </label>
+        )
+      case 'select':
+        return (
+          <div key={f.name} className="flex flex-col gap-1.5">
+            <label htmlFor={f.name} className="font-bold">{f.label}{obligatoire(f)}</label>
+            <select id={f.name} name={f.name} defaultValue={contenu[f.name]} aria-describedby={decrit(f)} className="min-h-12 rounded-xl border-2 border-bordure bg-white px-3 text-lg">
+              {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+            {aide(f)}
+          </div>
+        )
+      case 'date':
+        return (
+          <div key={f.name} className="flex flex-col gap-1.5">
+            <label htmlFor={f.name} className="font-bold">{f.label}</label>
+            <input id={f.name} name={f.name} type="date" defaultValue={contenu[f.name]} aria-describedby={decrit(f)}
+              className="min-h-12 max-w-64 rounded-xl border-2 border-bordure bg-white px-3 text-lg" />
+            {aide(f)}
+          </div>
+        )
+    }
     if (f.name === 'title') return (
       <div key="title" className="flex flex-col gap-1.5">
-        <label htmlFor="title" className="font-bold">{f.label}</label>
+        <label htmlFor="title" className="font-bold">{f.label}{obligatoire(f)}</label>
         <input id="title" name="title" defaultValue={contenu.title} maxLength={f.max} onChange={(ev) => setTitre(ev.target.value)}
-          placeholder="Ex. : Les nouvelles d’Orton" aria-invalid={e.title ? true : undefined}
+          aria-invalid={e.title ? true : undefined} aria-describedby={decrit(f)}
           className={`min-h-14 rounded-xl border-2 bg-white px-4 text-2xl font-bold ${e.title ? 'border-danger' : 'border-bordure'}`} />
-        {e.title && <p className="font-semibold text-danger">{e.title}</p>}
+        {aide(f)}
       </div>
     )
     const Tag = f.type === 'textarea' ? 'textarea' : 'input'
@@ -181,11 +219,31 @@ export default function Contenu({ loaderData, actionData }) {
       <div key={f.name} className="flex flex-col gap-1.5">
         <label htmlFor={f.name} className="font-bold">{f.label}</label>
         <Tag id={f.name} name={f.name} defaultValue={contenu[f.name]} maxLength={f.max} rows={f.type === 'textarea' ? 3 : undefined}
-          onChange={f.name === 'excerpt' ? (ev) => setSeo((x) => ({ ...x, resume: ev.target.value })) : undefined}
+          aria-describedby={decrit(f)}
+          onChange={f.name === champResume ? (ev) => setSeo((x) => ({ ...x, resume: ev.target.value })) : undefined}
           className="min-h-12 rounded-xl border-2 border-bordure bg-white px-4 py-2.5 text-lg" />
-        {f.hint && <p className="text-sm text-discret">{f.hint}</p>}
-        {e[f.name] && <p className="font-semibold text-danger">{e[f.name]}</p>}
+        {aide(f)}
       </div>
+    )
+  }
+
+  // Les champs sont regroupés par section (Identité, Santé…), dans l'ordre de déclaration.
+  const sections = []
+  for (const f of type.fields) {
+    const nom = f.section ?? ''
+    let s = sections.find((x) => x.nom === nom)
+    if (!s) sections.push((s = { nom, champs: [] }))
+    s.champs.push(f)
+  }
+  // Les cases à cocher d'une même section sont affichées côte à côte.
+  const rendreSection = (champs) => {
+    const cases = champs.filter((f) => f.type === 'boolean')
+    const autres = champs.filter((f) => f.type !== 'boolean' && f.name !== 'title')
+    return (
+      <>
+        {cases.length > 0 && <div className="grid gap-3 sm:grid-cols-2">{cases.map(champ)}</div>}
+        {autres.map(champ)}
+      </>
     )
   }
 
@@ -209,9 +267,12 @@ export default function Contenu({ loaderData, actionData }) {
 
         {/* Colonne principale : le contenu */}
         <div className="flex min-w-0 flex-col gap-6">
-          <Card className="flex flex-col gap-6">
-            {type.fields.filter((f) => f.name === 'title').map(champ)}
-            <div className="flex flex-col gap-1.5">
+          {sections.map((sec, i) => (
+          <Card key={sec.nom || i} className="flex flex-col gap-6">
+            {/* Pas de titre de section s'il répète le seul champ qu'elle contient (« Son histoire »). */}
+            {sec.nom && !(sec.champs.length === 1 && sec.champs[0].label === sec.nom) && <h2 className="text-xl font-extrabold text-marine">{sec.nom}</h2>}
+            {i === 0 && type.fields.filter((f) => f.name === 'title').map(champ)}
+            {i === 0 && <div className="flex flex-col gap-1.5">
               <label htmlFor="slug" className="font-bold">Adresse de la page</label>
               <div className="flex flex-wrap items-center gap-1 text-discret">
                 <span>{type.public}/</span>
@@ -222,10 +283,10 @@ export default function Contenu({ loaderData, actionData }) {
                 Remplie automatiquement à partir du titre.{entry.enLigne && ' Attention : la modifier change l’adresse d’une page déjà en ligne.'}
               </p>
               {e.slug && <p className="font-semibold text-danger">{e.slug}</p>}
-            </div>
-            {type.fields.filter((f) => f.name !== 'title' && f.type !== 'richtext').map(champ)}
+            </div>}
+            {rendreSection(sec.champs)}
           </Card>
-          <Card>{type.fields.filter((f) => f.type === 'richtext').map(champ)}</Card>
+          ))}
 
           <Card className="flex flex-col gap-5">
             <div>
