@@ -149,25 +149,25 @@ export default function Adresses({ loaderData, actionData }) {
 
           <Card className="p-0">
             {redirections.length === 0 ? <p className="p-6 text-discret">Aucune redirection pour l’instant.</p> : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left">
+              <div className="md:overflow-x-auto">
+                <table className="block w-full text-left md:table">
                   <caption className="sr-only">Redirections</caption>
-                  <thead className="bg-fond text-sm text-discret">
+                  <thead className="hidden bg-fond text-sm text-discret md:table-header-group">
                     <tr><th scope="col" className="px-4 py-3">Ancienne adresse</th><th scope="col" className="px-4 py-3">Nouvelle adresse</th>
                       <th scope="col" className="px-4 py-3">Utilisée</th><th scope="col" className="px-4 py-3">Origine</th><th scope="col" className="px-4 py-3"><span className="sr-only">Actions</span></th></tr>
                   </thead>
-                  <tbody className="divide-y divide-bordure">
+                  <tbody className="block divide-y divide-bordure md:table-row-group">
                     {redirections.map((r) => (
-                      <tr key={r.id} className="align-top">
-                        <td className="px-4 py-3 font-semibold break-all">{r.fromPath}</td>
-                        <td className="px-4 py-3 break-all"><span aria-hidden="true">→ </span>{r.toPath}</td>
-                        <td className="px-4 py-3 text-sm whitespace-nowrap">{r.hits} fois{r.lastHitAt && <span className="block text-discret">dernière : {formatDate(r.lastHitAt, false)}</span>}</td>
-                        <td className="px-4 py-3 text-sm">
+                      <tr key={r.id} className="block px-5 py-4 align-top md:table-row md:p-0">
+                        <td className="block py-1 md:table-cell md:px-4 md:py-3 font-semibold break-all"><span className="text-sm font-normal text-discret md:hidden">De : </span>{r.fromPath}</td>
+                        <td className="block py-1 md:table-cell md:px-4 md:py-3 break-all"><span aria-hidden="true">→ </span><span className="sr-only md:hidden">vers </span>{r.toPath}</td>
+                        <td className="block py-1 md:table-cell md:px-4 md:py-3 text-sm whitespace-nowrap"><span className="text-discret md:hidden">Utilisée </span>{r.hits} fois{r.lastHitAt && <span className="block text-discret">dernière : {formatDate(r.lastHitAt, false)}</span>}</td>
+                        <td className="block py-1 md:table-cell md:px-4 md:py-3 text-sm">
                           <span className={`rounded-full px-2.5 py-0.5 font-bold ${r.auto ? 'bg-ciel text-marine' : 'bg-fond text-discret'}`}>{r.auto ? 'Automatique' : 'Ajoutée à la main'}</span>
                           {r.note && <span className="mt-1 block text-discret">{r.note}</span>}
                           <span className="mt-1 block text-discret">{formatDate(r.createdAt, false)}{r.createdBy ? ` · ${r.createdBy}` : ''}</span>
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="block py-1 md:table-cell md:px-4 md:py-3">
                           <div className="flex flex-wrap gap-2">
                             <a href={r.fromPath} target="_blank" rel="noreferrer" className="min-h-10 rounded-full px-3 py-2 text-sm font-bold text-bleu underline underline-offset-4">Tester<span className="sr-only"> {r.fromPath}</span></a>
                             <Form method="post">
@@ -196,21 +196,21 @@ export default function Adresses({ loaderData, actionData }) {
           </Alert>
           <Card className="p-0">
             {introuvables.length === 0 ? <p className="p-6 text-discret">Aucune adresse introuvable. Tout va bien !</p> : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left">
+              <div className="md:overflow-x-auto">
+                <table className="block w-full text-left md:table">
                   <caption className="sr-only">Adresses introuvables</caption>
-                  <thead className="bg-fond text-sm text-discret">
+                  <thead className="hidden bg-fond text-sm text-discret md:table-header-group">
                     <tr><th scope="col" className="px-4 py-3">Adresse demandée</th><th scope="col" className="px-4 py-3">Visites</th>
                       <th scope="col" className="px-4 py-3">Dernière fois</th><th scope="col" className="px-4 py-3">Venant de</th><th scope="col" className="px-4 py-3"><span className="sr-only">Actions</span></th></tr>
                   </thead>
-                  <tbody className="divide-y divide-bordure">
+                  <tbody className="block divide-y divide-bordure md:table-row-group">
                     {introuvables.map((x) => (
-                      <tr key={x.path}>
-                        <td className="px-4 py-3 font-semibold break-all">{x.path}</td>
-                        <td className="px-4 py-3">{x.hits}</td>
-                        <td className="px-4 py-3 text-sm whitespace-nowrap">{formatDate(x.lastAt)}</td>
-                        <td className="px-4 py-3 text-sm text-discret">{provenance(x.referrer)}</td>
-                        <td className="px-4 py-3">
+                      <tr key={x.path} className="block px-5 py-4 md:table-row md:p-0">
+                        <td className="block py-1 md:table-cell md:px-4 md:py-3 font-semibold break-all">{x.path}</td>
+                        <td className="block py-1 md:table-cell md:px-4 md:py-3">{x.hits}<span className="md:hidden"> visite{x.hits > 1 ? 's' : ''}</span></td>
+                        <td className="block py-1 md:table-cell md:px-4 md:py-3 text-sm whitespace-nowrap"><span className="text-discret md:hidden">Dernière fois : </span>{formatDate(x.lastAt)}</td>
+                        <td className="block py-1 md:table-cell md:px-4 md:py-3 text-sm text-discret">{x.referrer && <span className="md:hidden">Venant de : </span>}{provenance(x.referrer)}</td>
+                        <td className="block py-1 md:table-cell md:px-4 md:py-3">
                           <div className="flex flex-wrap gap-2">
                             <Link to={`?vue=redirections&from=${encodeURIComponent(x.path)}`} className="min-h-10 rounded-full bg-bleu px-4 py-2 text-sm font-bold text-white no-underline">Rediriger<span className="sr-only"> {x.path}</span></Link>
                             <Form method="post">

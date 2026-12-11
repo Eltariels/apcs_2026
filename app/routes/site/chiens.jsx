@@ -3,6 +3,7 @@ import { listDogs, mediaMap } from '~/lib/public.server.js'
 import { PUBLIC_CACHE_HEADERS } from '~/lib/cache.server.js'
 import { DOG_STATUS_A_ADOPTER } from '~/content/dogs.js'
 import { DogCard } from '~/components/site/Dog.jsx'
+import { siteFromMatches } from '~/lib/seo.js'
 
 // Trois pages publiques sur le même modèle, selon la situation des chiens.
 const PAGES = {
@@ -28,8 +29,8 @@ const PAGES = {
 
 export const headers = () => PUBLIC_CACHE_HEADERS
 
-export const meta = ({ loaderData }) => [
-  { title: `${loaderData?.page.titre ?? 'Chiens'} · APCS` },
+export const meta = ({ loaderData, matches }) => [
+  { title: `${loaderData?.page.titre ?? 'Chiens'} · ${siteFromMatches(matches)?.siteName ?? 'APCS'}` },
   { name: 'description', content: loaderData?.page.intro ?? '' },
 ]
 

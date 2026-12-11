@@ -3,13 +3,14 @@ import { listLive, mediaMap } from '~/lib/public.server.js'
 import { PUBLIC_CACHE_HEADERS } from '~/lib/cache.server.js'
 import { ARTICLE_CATEGORIES } from '~/content/types.js'
 import { ArticleCard } from '~/components/site/Article.jsx'
+import { siteFromMatches } from '~/lib/seo.js'
 
 // Liste des actualités (ou des archives, selon la route).
 
 export const headers = () => PUBLIC_CACHE_HEADERS
 
-export const meta = ({ loaderData }) => [
-  { title: `${loaderData?.archives ? 'Archives des actualités' : 'Actualités'} · APCS` },
+export const meta = ({ loaderData, matches }) => [
+  { title: `${loaderData?.archives ? 'Archives des actualités' : 'Actualités'} · ${siteFromMatches(matches)?.siteName ?? 'APCS'}` },
   { name: 'description', content: 'Les nouvelles de l’APCS : vie de l’association, conseils, nouvelles des chiens adoptés.' },
 ]
 

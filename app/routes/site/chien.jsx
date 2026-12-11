@@ -2,7 +2,7 @@ import { notFoundOrRedirect } from '~/lib/redirects.server.js'
 import { getLiveBySlug, mediaMap } from '~/lib/public.server.js'
 import { PUBLIC_CACHE_HEADERS } from '~/lib/cache.server.js'
 import { DogView, dogInfos } from '~/components/site/Dog.jsx'
-import { mediaUrl } from '~/lib/format.js'
+import { metaTags, siteFromMatches } from '~/lib/seo.js'
 
 export const headers = () => PUBLIC_CACHE_HEADERS
 
@@ -16,22 +16,14 @@ export async function loader({ request, params }) {
 }
 
 /** Balises pour Google et le partage sur Facebook (une fiche bien partagée = une adoption de plus). */
-export const meta = ({ loaderData: d }) => {
-  if (!d) return [{ title: 'Chien introuvable · APCS' }]
+export const meta = ({ loaderData: d, matches }) => {
+  if (!d) return [{ title: 'Chien introuvable' }]
   const c = d.dog
-  const image = d.medias[c.seoImage] ?? d.medias[c.cover]
-  const titre = c.seoTitle || `${c.title} – ${c.dogStatus === 'adopte' ? 'adopté' : 'à l’adoption'}`
-  const description = c.seoDescription || [dogInfos(c), c.character].filter(Boolean).join('. ').slice(0, 160)
-  return [
-    { title: `${titre} · APCS` },
-    { name: 'description', content: description },
-    { property: 'og:type', content: 'article' },
-    { property: 'og:title', content: titre },
-    { property: 'og:description', content: description },
-    { property: 'og:url', content: d.url },
-    ...(image ? [{ property: 'og:image', content: new URL(mediaUrl(image.keyLarge), d.url).toString() }] : []),
-    { tagName: 'link', rel: 'canonical', href: d.url },
-  ]
+  return metaTags({
+    titre: c.seoTitle || `${c.title} – ${c.dogStatus === 'adopte' ? 'adopté' : 'à l’adoption'}`,
+    description: c.seoDescription || [dogInfos(c), c.character].filter(Boolean).join('. '),
+    image: d.medias[c.seoImage] ?? d.medias[c.cover], url: d.url, type: 'article', site: siteFromMatches(matches),
+  })
 }
 
 export default function Chien({ loaderData: d }) {

@@ -77,9 +77,31 @@ tests/                       ← tests automatiques
   (ni dans l'historique ni dans le journal), référencement Google pré-rempli.
 - **Ajouter un type** (pages…) : le déclarer dans `app/content/types.js`, puis ajouter
   ses routes dans `app/routes.js` en réutilisant `routes/admin/contenus.jsx` et `contenu.jsx`.
-  Types de champs : `text`, `textarea`, `richtext`, `select`, `date`, `boolean`, `image`, `gallery`.
-  Options d'un type : `section` (regroupe les champs à l'écran), `listField`, `thumbField`,
+  Types de champs (`app/content/fields.js`) : `text`, `textarea`, `richtext`, `select`, `date`, `boolean`,
+  `image`, `gallery`, `tel`, `email`, `url`, `link`, `blocks`. Options d'un type : `section` (regroupe les champs à l'écran), `listField`, `thumbField`,
   `quickFields` (modifiables en un clic depuis la liste), `summaryField`, `beforeSave` (règle automatique).
+
+## Pages, réglages, menus
+
+- **Pages** (type `page`) : construites avec des **blocs** (`app/content/blocks.js` : titre, texte, image,
+  image + texte, bouton, encadré, question fréquente, galerie, vidéo YouTube, coordonnées, chiens,
+  actualités, séparateur). Éditeur : `app/components/BlocksEditor.jsx` ; affichage : `app/components/site/Blocks.jsx`.
+  Adresse publique `/:adresse` ; les adresses déjà utilisées par le site sont refusées (`RESERVED_SLUGS`).
+  Une page peut devenir la **page d'accueil** (`/`).
+- Les vidéos YouTube ne se chargent qu'au clic (youtube-nocookie) : rien n'est envoyé à Google avant.
+- **Réglages** (`app/content/settings.js`) : nom, logo, téléphones, email, horaires, adresse, texte « don »,
+  réseaux, référencement. Lus par la mise en page du site (`getSiteChrome`, `app/lib/chrome.server.js`).
+- **Menus** (`app/content/menus.js`) : menu du haut (6 liens) et du bas (12 liens).
+
+## Adresses (URL)
+
+- **Redirections 301** (`app/lib/redirects.server.js`) : ajoutées à la main (y compris l'adresse complète
+  d'une page de l'ancien blog, paramètres compris) ou **créées toutes seules** quand une page en ligne
+  change d'adresse. Pas de boucle, pas de chaîne (A → B → C devient A → C).
+- **Adresses introuvables** : chaque 404 publique est notée (visites, provenance) pour pouvoir la rediriger ;
+  ménage automatique (90 jours, 1000 lignes au plus). Le tableau de bord signale les liens cassés fréquents.
+- `/sitemap.xml` (toutes les pages en ligne) et `/robots.txt` sont générés automatiquement.
+- Migration `drizzle/0004_redirections.sql` : `npm run db:migrate:local` sur une base existante.
 
 ## Chiens
 

@@ -1,5 +1,5 @@
 import { Form, Link } from 'react-router'
-import { and, count, desc, eq, gt, isNull } from 'drizzle-orm'
+import { and, count, desc, eq, gt, gte, inArray, isNull } from 'drizzle-orm'
 import { currentUser } from '~/lib/auth.server.js'
 import { getDb, schema } from '~/lib/db.server.js'
 import { can } from '~/lib/permissions.js'
@@ -17,8 +17,9 @@ export async function loader({ context }) {
   const user = currentUser(context)
   const db = getDb()
   const pasSupprime = isNull(schema.entries.deletedAt)
-  const [parStatut, aRelire, mesBrouillons, comptes, enAttente, activite, erreurs, images] = await db.batch([
-    db.select({ status: schema.entries.status, n: count() }).from(schema.entries).where(and(eq(schema.entries.type, 'article'), pasSupprime)).groupBy(schema.entries.status),
+  const [parStatut, aRelire, mesBrouillons, comptes, enAttente, activite, erreurs, images, introuvables] = await db.batch([
+    db.select({ type: schema.entries.type, status: schema.entries.status, n: count() }).from(schema.entries)
+      .where(and(inArray(schema.entries.type, ['article', 'page']), pasSupprime)).groupBy(schema.entries.type, schema.entries.status),
     db.select({ id: schema.entries.id, type: schema.entries.type, title: schema.entries.title, updatedAt: schema.entries.updatedAt }).from(schema.entries)
       .where(and(eq(schema.entries.status, 'pending'), pasSupprime)).orderBy(desc(schema.entries.updatedAt)).limit(5),
     db.select({ id: schema.entries.id, type: schema.entries.type, title: schema.entries.title, status: schema.entries.status, updatedAt: schema.entries.updatedAt }).from(schema.entries)
@@ -28,11 +29,16 @@ export async function loader({ context }) {
     db.select().from(schema.activityLog).orderBy(desc(schema.activityLog.createdAt)).limit(8),
     db.select({ n: count() }).from(schema.errorLog).where(gt(schema.errorLog.createdAt, Date.now() - 86400000)),
     db.select({ n: count() }).from(schema.media).where(isNull(schema.media.deletedAt)),
+    // Liens cassés vus ces 7 derniers jours (au moins 2 visites : on ignore les fautes de frappe isolées).
+    db.select({ n: count() }).from(schema.notFound).where(and(gt(schema.notFound.lastAt, Date.now() - 7 * 86400000), gte(schema.notFound.hits, 2))),
   ])
-  const actus = Object.fromEntries(parStatut.map((r) => [r.status, r.n]))
+  const parType = (t) => Object.fromEntries(parStatut.filter((r) => r.type === t).map((r) => [r.status, r.n]))
+  const actus = parType('article')
   return {
     nom: user.name,
     actus,
+    pages: parType('page'),
+    introuvables: can(user, 'settings.manage') ? introuvables[0]?.n ?? 0 : 0,
     chiens: await countDogsBySituation(),
     images: images[0]?.n ?? 0,
     aRelire: can(user, 'content.publish') ? aRelire : [],
@@ -66,9 +72,13 @@ export default function TableauDeBord({ loaderData: d }) {
           <Alert type="erreur">{d.erreurs24h} erreur{d.erreurs24h > 1 ? 's' : ''} technique{d.erreurs24h > 1 ? 's' : ''} ces dernières 24 h.{' '}
             <Link to="/admin/erreurs" className="underline underline-offset-4">Voir le journal d’erreurs</Link></Alert>
         )}
+        {d.introuvables > 0 && (
+          <Alert type="info">{d.introuvables} adresse{d.introuvables > 1 ? 's' : ''} introuvable{d.introuvables > 1 ? 's' : ''} visitée{d.introuvables > 1 ? 's' : ''} plusieurs fois cette semaine (anciens liens ?).{' '}
+            <Link to="/admin/adresses?vue=introuvables" className="underline underline-offset-4">Les rediriger</Link></Alert>
+        )}
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
         <Card>
           <h2 className="text-lg font-extrabold text-marine">Chiens en ligne</h2>
           <p className="mt-2 text-4xl font-extrabold text-bleu">{(d.chiens.adoption ?? 0) + (d.chiens.sos ?? 0) + (d.chiens.retraite ?? 0)}</p>
@@ -83,6 +93,14 @@ export default function TableauDeBord({ loaderData: d }) {
           <p className="text-sm text-discret">en ligne · {d.actus.draft ?? 0} brouillon(s) · {d.actus.scheduled ?? 0} programmée(s) · {d.actus.archived ?? 0} archivée(s)</p>
           <Link to="/admin/actualites" className="mt-2 inline-block font-bold text-bleu underline underline-offset-4">Gérer les actualités</Link>
         </Card>
+        {d.pages && (
+          <Card>
+            <h2 className="text-lg font-extrabold text-marine">Pages</h2>
+            <p className="mt-2 text-4xl font-extrabold text-bleu">{d.pages.published ?? 0}</p>
+            <p className="text-sm text-discret">en ligne · {d.pages.draft ?? 0} brouillon(s)</p>
+            <Link to="/admin/pages" className="mt-2 inline-block font-bold text-bleu underline underline-offset-4">Gérer les pages</Link>
+          </Card>
+        )}
         <Card>
           <h2 className="text-lg font-extrabold text-marine">Médiathèque</h2>
           <p className="mt-2 text-4xl font-extrabold text-bleu">{d.images}</p>

@@ -2,7 +2,7 @@ import { notFoundOrRedirect } from '~/lib/redirects.server.js'
 import { getLiveBySlug, mediaMap } from '~/lib/public.server.js'
 import { PUBLIC_CACHE_HEADERS } from '~/lib/cache.server.js'
 import { ArticleView, resume } from '~/components/site/Article.jsx'
-import { mediaUrl } from '~/lib/format.js'
+import { metaTags, siteFromMatches } from '~/lib/seo.js'
 
 export const headers = () => PUBLIC_CACHE_HEADERS
 
@@ -21,22 +21,13 @@ export async function loader({ request, params }) {
 }
 
 /** Balises pour Google et le partage sur Facebook. */
-export const meta = ({ loaderData: d }) => {
-  if (!d) return [{ title: 'Actualité introuvable · APCS' }]
+export const meta = ({ loaderData: d, matches }) => {
+  if (!d) return [{ title: 'Actualité introuvable' }]
   const a = d.article
-  const image = d.medias[a.seoImage] ?? d.medias[a.cover]
-  const titre = a.seoTitle || a.title
-  const description = a.seoDescription || resume(a, 155)
-  return [
-    { title: `${titre} · APCS` },
-    { name: 'description', content: description },
-    { property: 'og:type', content: 'article' },
-    { property: 'og:title', content: titre },
-    { property: 'og:description', content: description },
-    { property: 'og:url', content: d.url },
-    ...(image ? [{ property: 'og:image', content: new URL(mediaUrl(image.keyLarge), d.url).toString() }] : []),
-    { tagName: 'link', rel: 'canonical', href: d.url },
-  ]
+  return metaTags({
+    titre: a.seoTitle || a.title, description: a.seoDescription || resume(a, 155),
+    image: d.medias[a.seoImage] ?? d.medias[a.cover], url: d.url, type: 'article', site: siteFromMatches(matches),
+  })
 }
 
 export default function Actualite({ loaderData: d }) {
