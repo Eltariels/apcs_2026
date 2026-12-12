@@ -104,7 +104,7 @@ export async function mediaMap(ids) {
 const BLOC_CHIENS = {
   adopter: { situations: ['sos', 'adoption', 'retraite', 'reserve'], tri: 'urgence', lien: '/adopter' },
   sos: { situations: ['sos'], tri: 'urgence', lien: '/adopter' },
-  retraite: { situations: ['retraite'], tri: 'urgence', lien: '/adopter' },
+  retraite: { situations: ['retraite'], tri: 'urgence', lien: '/panier-retraite' },
   adoptes: { situations: ['adopte'], tri: 'adoption', lien: '/nos-adoptes' },
 }
 

@@ -3,7 +3,7 @@ import { PLUGINS, getPlugin, pluginBlocks } from '../app/plugins/registry.js'
 import { PLUGINS_SERVER } from '../app/plugins/registry.server.js'
 import { pluginsState, activeIds } from '../app/lib/plugins.server.js'
 import { bandeauVisible } from '../app/plugins/bandeau/index.jsx'
-import { getBlockType, allBlockTypes } from '../app/content/blocks.js'
+import { CORE_BLOCKS, getBlockType, allBlockTypes } from '../app/content/blocks.js'
 import { cleanValue, emptyValues, incompleteBlocks } from '../app/content/fields.js'
 
 describe('registre des extensions', () => {
@@ -19,7 +19,7 @@ describe('registre des extensions', () => {
   it('ajoute ses blocs à la liste des blocs de page', () => {
     expect(pluginBlocks().map((b) => b.id)).toContain('compteur-chiffres')
     expect(getBlockType('compteur-chiffres')?.plugin).toBe('compteur')
-    expect(allBlockTypes().length).toBe(14)
+    expect(allBlockTypes().length).toBe(CORE_BLOCKS.length + 1)
   })
   it('valide les blocs des extensions comme les autres', () => {
     const def = getBlockType('compteur-chiffres')

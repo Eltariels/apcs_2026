@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { data, Form, Link, redirect, useFetcher, useNavigation, useSearchParams } from 'react-router'
 import { and, count, desc, eq, inArray, isNotNull, isNull, like, ne, sql } from 'drizzle-orm'
 import { NOUVEAU } from '~/content/workflow.js'
+import { homePage } from '~/content/modele.js'
 import { Onglets } from '~/components/Onglets.jsx'
 import { currentUser } from '~/lib/auth.server.js'
 import { getDb, schema } from '~/lib/db.server.js'
@@ -84,6 +85,8 @@ export async function loader({ request, context }) {
       }
     }),
     droits: { creer: can(user, 'content.create'), publier: can(user, 'content.publish'), supprimer: can(user, 'content.delete') },
+    // Pages : aucune page d'accueil choisie → le site affiche celle du modèle.
+    accueilModele: type.id === 'page' && !accueil,
   }
 }
 
@@ -96,6 +99,10 @@ export async function action({ request, context }) {
 
   if (intent === 'create') {
     const entry = await createEntry(request, user, type.id)
+    throw redirect(`${type.admin}/${entry.id}`)
+  }
+  if (intent === 'create_home' && type.id === 'page') {
+    const entry = await createEntry(request, user, type.id, { modele: homePage() })
     throw redirect(`${type.admin}/${entry.id}`)
   }
 
@@ -173,6 +180,17 @@ export default function Contenus({ loaderData, actionData }) {
           <Form method="post"><Button name="intent" value="create">+ {type.nouveau}</Button></Form>
         )}
       </PageHeader>
+
+      {loaderData.accueilModele && droits.creer && (
+        <div className="mb-6">
+          <Alert type="info">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <p>Le site affiche pour l’instant la page d’accueil du modèle. Pour changer ses textes et ses photos, créez-la ici, modifiez-la, publiez-la puis choisissez « En faire la page d’accueil ».</p>
+              <Form method="post"><Button name="intent" value="create_home" variant="secondaire">Créer la page d’accueil à partir du modèle</Button></Form>
+            </div>
+          </Alert>
+        </div>
+      )}
 
       <Onglets label="Filtrer par statut de publication" items={FILTRES.map(([v, l]) => ({
         to: lien({ statut: v, page: '' }), actif: statut === v,

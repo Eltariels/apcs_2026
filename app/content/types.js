@@ -88,7 +88,8 @@ export const CONTENT_TYPES = {
 
 /** Adresses déjà utilisées par le site : une page ne peut pas les prendre. */
 export const RESERVED_SLUGS = ['admin', 'media', 'assets', 'adopter', 'nos-adoptes', 'ils-nous-ont-quittes', 'chiens',
-  'actualites', 'sitemap.xml', 'robots.txt', 'favicon.ico', 'apercu', 'connexion', 'recherche']
+  'actualites', 'sitemap.xml', 'robots.txt', 'favicon.ico', 'apercu', 'connexion', 'recherche',
+  'panier-retraite', 'images', 'fonts']
 
 CONTENT_TYPES.page = {
   id: 'page',

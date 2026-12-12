@@ -118,11 +118,12 @@ export function GalleryPicker({ name, label, hint, value = [], max = 20, peutEnv
           {photos.map((p, i) => (
             <li key={p.id} className="overflow-hidden rounded-xl border-2 border-bordure bg-white">
               <img src={mediaUrl(p.keyThumb)} alt={p.alt || p.title || ''} className="aspect-square w-full object-cover" style={{ objectPosition: focalPosition(p) }} />
-              <div className="flex items-center justify-between gap-1 p-1.5">
+              {/* Sur une vignette étroite, « Retirer » passe sous les flèches. */}
+              <div className="flex flex-wrap items-center justify-between gap-1 p-1.5">
                 <button type="button" onClick={() => deplacer(i, -1)} disabled={i === 0} aria-label={`Déplacer la photo ${i + 1} vers la gauche`}
                   className="min-h-10 min-w-10 rounded-lg font-bold text-marine hover:bg-ciel disabled:opacity-30">←</button>
                 <button type="button" onClick={() => retirer(i)} aria-label={`Retirer la photo ${i + 1}`}
-                  className="min-h-10 rounded-lg px-2 text-sm font-bold text-danger hover:bg-danger-fond">Retirer</button>
+                  className="order-last min-h-10 grow basis-full rounded-lg px-2 text-sm font-bold text-danger hover:bg-danger-fond min-[30rem]:order-none min-[30rem]:basis-auto min-[30rem]:grow-0">Retirer</button>
                 <button type="button" onClick={() => deplacer(i, 1)} disabled={i === photos.length - 1} aria-label={`Déplacer la photo ${i + 1} vers la droite`}
                   className="min-h-10 min-w-10 rounded-lg font-bold text-marine hover:bg-ciel disabled:opacity-30">→</button>
               </div>

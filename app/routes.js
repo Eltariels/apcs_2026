@@ -1,7 +1,7 @@
 import { index, layout, prefix, route } from '@react-router/dev/routes'
 
 export default [
-  // --- Site public (mise en page provisoire en attendant la maquette choisie) ---
+  // --- Site public (maquette « Horizon bleu ») ---
   layout('routes/site/layout.jsx', { id: 'site' }, [
     index('routes/accueil.jsx'),
     route('actualites', 'routes/site/actualites.jsx', { id: 'actualites' }),
@@ -10,9 +10,11 @@ export default [
     // Chiens : une même liste pour trois pages, selon leur situation.
     route('adopter', 'routes/site/chiens.jsx', { id: 'chiens-adopter' }),
     route('nos-adoptes', 'routes/site/chiens.jsx', { id: 'chiens-adoptes' }),
+    route('panier-retraite', 'routes/site/chiens.jsx', { id: 'chiens-retraite' }),
     route('ils-nous-ont-quittes', 'routes/site/chiens.jsx', { id: 'chiens-disparus' }),
     route('chiens/:slug', 'routes/site/chien.jsx'),
-    // Pages créées dans l'admin (/qui-sommes-nous…).
+    // Pages créées dans l'admin (/qui-sommes-nous…). /contact et /faire-un-don ont une page
+    // toute prête (remplie avec les Réglages) tant qu'aucune page n'a été créée à cette adresse.
     route(':slug', 'routes/site/page.jsx'),
     // Toute autre adresse : « page introuvable », dans la mise en page du site.
     route('*', 'routes/site/introuvable.jsx', { id: 'site-introuvable' }),

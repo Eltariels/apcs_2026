@@ -28,14 +28,16 @@ export default {
    * @param {ExecutionContext} ctx
    */
   async fetch(request, env, ctx) {
-    if (!cacheable(request)) return requestHandler(request)
+    // En développement, pas de cache : on voit tout de suite chaque modification du code.
+    if (import.meta.env.DEV || !cacheable(request)) return requestHandler(request)
 
     // Le numéro de version du contenu fait partie de la clé : chaque publication
     // rend toutes les anciennes pages obsolètes, dans tous les datacenters.
+    // L'identifiant de la version du code aussi : chaque mise en ligne repart d'un cache vide.
     // (Le cache n'est actif que sur un domaine personnalisé, pas sur *.workers.dev.)
     const cache = caches.default
     const url = new URL(request.url)
-    url.searchParams.set('__v', String(await getCacheVersion()))
+    url.searchParams.set('__v', `${await getCacheVersion()}-${__APCS_BUILD__}`)
     const cleCache = new Request(url.toString(), { method: 'GET' })
     const enCache = await cache.match(cleCache)
     if (enCache) {

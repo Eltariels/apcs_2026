@@ -11,6 +11,9 @@ import { defineConfig } from 'vite'
 const stateDir = process.env.APCS_STATE_DIR
 
 export default defineConfig({
+  // Identifiant de cette version du site : il fait partie de la clé du cache des pages,
+  // pour qu'une mise en ligne ne serve jamais d'anciennes pages avec le nouveau code.
+  define: { __APCS_BUILD__: JSON.stringify(Date.now().toString(36)) },
   plugins: [
     cloudflare({ viteEnvironment: { name: 'ssr' }, persistState: stateDir ? { path: stateDir } : true }),
     tailwindcss(),

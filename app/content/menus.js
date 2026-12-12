@@ -5,29 +5,46 @@ import { normalizeLink } from './fields.js'
 
 export const MENUS = [
   { id: 'principal', label: 'Menu du haut', hint: 'Les rubriques principales, en haut de chaque page. 6 au maximum pour rester lisible.', max: 6 },
-  { id: 'pied', label: 'Menu du bas de page', hint: 'Liens secondaires : mentions légales, contact, archives…', max: 12 },
+  { id: 'rencontrer', label: 'Bas de page – colonne « Rencontrer »', titre: 'Rencontrer', hint: 'Les liens vers les chiens.', max: 6 },
+  { id: 'engager', label: 'Bas de page – colonne « S’engager »', titre: 'S’engager', hint: 'Les façons d’aider l’association.', max: 6 },
+  { id: 'legal', label: 'Tout en bas de la page', hint: 'Petits liens : mentions légales, archives…', max: 4 },
 ]
 
 /** Pages toujours présentes sur le site (proposées dans la liste des destinations). */
 export const PAGES_FIXES = [
   { url: '/', label: 'Accueil' },
   { url: '/adopter', label: 'Chiens à l’adoption' },
+  { url: '/panier-retraite', label: 'Panier retraite' },
   { url: '/nos-adoptes', label: 'Nos adoptés' },
   { url: '/ils-nous-ont-quittes', label: 'Ils nous ont quittés' },
-  { url: '/actualites', label: 'Actualités' },
-  { url: '/actualites/archives', label: 'Archives des actualités' },
+  { url: '/actualites', label: 'Le journal (actualités)' },
+  { url: '/actualites/archives', label: 'Archives du journal' },
+  { url: '/faire-un-don', label: 'Faire un don' },
+  { url: '/contact', label: 'Contact' },
+  { url: '/mentions-legales', label: 'Mentions légales' },
 ]
 
 /** Menus utilisés tant que personne ne les a modifiés. */
 export const DEFAULT_MENUS = {
   principal: [
     { label: 'Adopter', url: '/adopter' },
-    { label: 'Nos adoptés', url: '/nos-adoptes' },
-    { label: 'Actualités', url: '/actualites' },
+    { label: 'Nous aider', url: '/faire-un-don' },
+    { label: 'Le journal', url: '/actualites' },
+    { label: 'Contact', url: '/contact' },
   ],
-  pied: [
-    { label: 'Ils nous ont quittés', url: '/ils-nous-ont-quittes' },
-    { label: 'Archives des actualités', url: '/actualites/archives' },
+  rencontrer: [
+    { label: 'Nos chiens à l’adoption', url: '/adopter' },
+    { label: 'Nos adoptés', url: '/nos-adoptes' },
+    { label: 'Panier Retraite', url: '/panier-retraite' },
+  ],
+  engager: [
+    { label: 'Famille d’accueil', url: '/contact' },
+    { label: 'Adhérer à l’APCS', url: '/contact' },
+    { label: 'Faire un don', url: '/faire-un-don' },
+  ],
+  legal: [
+    { label: 'Mentions légales', url: '/mentions-legales' },
+    { label: 'Archives', url: '/actualites/archives' },
   ],
 }
 
@@ -35,6 +52,8 @@ export const DEFAULT_MENUS = {
 export function withMenuDefaults(stored) {
   const out = {}
   for (const m of MENUS) out[m.id] = Array.isArray(stored?.[m.id]) ? stored[m.id] : DEFAULT_MENUS[m.id]
+  // Ancienne version (un seul menu « pied ») : ses liens passent tout en bas de la page.
+  if (Array.isArray(stored?.pied) && !Array.isArray(stored?.legal)) out.legal = stored.pied.slice(0, 4)
   return out
 }
 

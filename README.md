@@ -81,17 +81,41 @@ tests/                       ← tests automatiques
   `image`, `gallery`, `tel`, `email`, `url`, `link`, `blocks`. Options d'un type : `section` (regroupe les champs à l'écran), `listField`, `thumbField`,
   `quickFields` (modifiables en un clic depuis la liste), `summaryField`, `beforeSave` (règle automatique).
 
+## Site public : maquette « Horizon bleu »
+
+Le site reprend `maquette_proto/accueil-horizon-bleu.html` (et les PDF `maquette_final`).
+
+- **Briques communes** : `app/components/site/ui.jsx` (icônes, boutons pilule, surtitres, titres,
+  sections), `Page.jsx` (fil d'Ariane, en-tête de page, filtres, pagination), `SiteLayout.jsx`
+  (en-tête, menu « Menu » ≤ 900 px, pied de page 4 colonnes, barre « Appeler » fixe ≤ 600 px).
+- **Points de rupture de la maquette** (`app/app.css`) : `tab:` ≥ 601 px, `ordi:` ≥ 901 px,
+  `ecran:` ≥ 1500 px. Couleurs `ciel`, `pale`, `voile`, `marine`, `bleu`, `nuit` ; polices Manrope
+  et Playfair Display, **hébergées par le site** (`@fontsource`).
+- **Page d'accueil** : tant qu'aucune n'est choisie, le site affiche celle du modèle
+  (`app/content/modele.js`), remplie avec les vrais chiens, articles et coordonnées. Dans
+  Admin › Pages, « Créer la page d'accueil à partir du modèle » en fait une page modifiable.
+  Photos du modèle : `public/images/modele/` (remplacées dès qu'une photo est choisie dans le bloc).
+- **Pages toutes prêtes**, remplies avec les Réglages : `/contact`, `/faire-un-don`,
+  `/mentions-legales` (`PagesFixes.jsx`). Créer une page à la même adresse la remplace.
+- Chiens : `/adopter` (filtres race/sexe), `/panier-retraite`, `/nos-adoptes`, `/ils-nous-ont-quittes`,
+  fiche `/chiens/:adresse` (galerie, « Il vous intéresse ? », autres chiens).
+  Journal : `/actualites` (catégories, dernier article en grand), `/actualites/archives`, article + « À lire aussi ».
+
 ## Pages, réglages, menus
 
-- **Pages** (type `page`) : construites avec des **blocs** (`app/content/blocks.js` : titre, texte, image,
-  image + texte, bouton, encadré, question fréquente, galerie, vidéo YouTube, coordonnées, chiens,
-  actualités, séparateur). Éditeur : `app/components/BlocksEditor.jsx` ; affichage : `app/components/site/Blocks.jsx`.
+- **Pages** (type `page`) : construites avec des **blocs** (`app/content/blocks.js`).
+  *Grandes sections* (toute la largeur, couleur de fond au choix) : grande bannière, bandeau
+  d'engagements, présentation avec photo, liste de chiens (un chien en grand + carte de conseil, ou
+  grille), façons d'aider (3 cartes), dernières actualités (1 grande + 2 petites), appel à l'action,
+  nous contacter. *Contenu* (colonne de lecture) : titre, texte, image, image + texte, bouton,
+  encadré, question fréquente, galerie, vidéo YouTube, séparateur. Éditeur : `app/components/BlocksEditor.jsx` ; affichage : `app/components/site/Blocks.jsx`.
   Adresse publique `/:adresse` ; les adresses déjà utilisées par le site sont refusées (`RESERVED_SLUGS`).
   Une page peut devenir la **page d'accueil** (`/`).
 - Les vidéos YouTube ne se chargent qu'au clic (youtube-nocookie) : rien n'est envoyé à Google avant.
 - **Réglages** (`app/content/settings.js`) : nom, logo, téléphones, email, horaires, adresse, texte « don »,
   réseaux, référencement. Lus par la mise en page du site (`getSiteChrome`, `app/lib/chrome.server.js`).
-- **Menus** (`app/content/menus.js`) : menu du haut (6 liens) et du bas (12 liens).
+- **Menus** (`app/content/menus.js`) : menu du haut (6 liens), colonnes « Rencontrer » et
+  « S'engager » du bas de page, et petits liens tout en bas (l'ancien menu « pied » y est repris).
 
 ## Adresses (URL)
 
@@ -161,9 +185,11 @@ part dans le **Journal d'erreurs**. L'extension « Bandeau d'annonce » sert d'e
 
 ## Performances
 
-- Police hébergée par le site (pas d'appel à Google Fonts : RGPD).
+- Polices hébergées par le site (pas d'appel à Google Fonts : RGPD). Photos du modèle en WebP.
 - Pages publiques **mises en cache** chez Cloudflare (`workers/app.js`) ; la clé contient un numéro
-  de version incrémenté à chaque publication. L'en-tête `X-Apcs-Cache-Status: HIT` signale une page
+  de version incrémenté à chaque publication, et l'identifiant de la version du code
+  (`__APCS_BUILD__`, `vite.config.js`) : une mise en ligne ne sert jamais d'anciennes pages.
+  Pas de cache en développement. L'en-tête `X-Apcs-Cache-Status: HIT` signale une page
   servie par le cache. ⚠️ Le cache Cloudflare n'est actif que sur un **domaine personnalisé**
   (pas sur `*.workers.dev`).
 - Requêtes D1 regroupées (`db.batch`).

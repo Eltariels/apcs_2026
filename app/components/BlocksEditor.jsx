@@ -156,20 +156,30 @@ function ChoixBloc({ disponibles, onChoisir, onFermer }) {
           <h2 id="choix-bloc-titre" className="text-xl font-extrabold text-marine">Quel bloc ajouter ?</h2>
           <button type="button" onClick={() => dialog.current?.close()} className="min-h-11 rounded-full px-4 font-bold text-bleu underline underline-offset-4">Fermer</button>
         </div>
-        <ul className="grid gap-3 overflow-y-auto p-6 sm:grid-cols-2">
-          {disponibles.map((d) => (
-            <li key={d.id}>
-              <button type="button" onClick={() => onChoisir(d.id)}
-                className="flex h-full w-full items-start gap-3 rounded-xl border-2 border-bordure bg-white p-4 text-left hover:border-bleu hover:bg-ciel focus:border-bleu">
-                <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-fond text-xl font-bold text-marine">{d.icone}</span>
-                <span>
-                  <span className="block font-bold text-marine">{d.label}</span>
-                  <span className="block text-sm text-discret">{d.description}</span>
-                </span>
-              </button>
-            </li>
+        <div className="flex flex-col gap-6 overflow-y-auto p-6">
+          {[
+            ['Grandes sections (toute la largeur de la page)', disponibles.filter((d) => d.section)],
+            ['Contenu de la page (titres, textes, photos…)', disponibles.filter((d) => !d.section)],
+          ].filter(([, liste]) => liste.length).map(([titre, liste]) => (
+            <section key={titre} aria-label={titre}>
+              <h3 className="mb-3 font-extrabold text-marine">{titre}</h3>
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {liste.map((d) => (
+                  <li key={d.id}>
+                    <button type="button" onClick={() => onChoisir(d.id)}
+                      className="flex h-full w-full items-start gap-3 rounded-xl border-2 border-bordure bg-white p-4 text-left hover:border-bleu hover:bg-ciel focus:border-bleu">
+                      <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-fond text-xl font-bold text-marine">{d.icone}</span>
+                      <span>
+                        <span className="block font-bold text-marine">{d.label}</span>
+                        <span className="block text-sm text-discret">{d.description}</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
       </div>
     </dialog>
   )

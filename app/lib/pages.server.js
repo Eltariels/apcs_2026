@@ -64,6 +64,6 @@ export async function setHomePage(request, user, entry, choisir) {
     user, action: 'settings.home', entityType: 'page', entityId: entry.id,
     summary: choisir ? `${user.name} a choisi la page « ${titre} » comme page d’accueil` : `${user.name} a retiré la page « ${titre} » de l’accueil`,
   })
-  if (!choisir) return { ok: 'L’accueil du site affiche de nouveau la page d’attente.' }
+  if (!choisir) return { ok: 'L’accueil du site affiche de nouveau la page d’accueil du modèle.' }
   return { ok: entry.data ? 'C’est maintenant la page d’accueil du site.' : 'Page d’accueil choisie. Publiez-la pour qu’elle apparaisse sur le site.' }
 }

@@ -96,11 +96,12 @@ async function addRevision(entry, kind, data, user) {
 }
 
 /** Crée un nouveau brouillon vide (ou à partir d'un contenu existant : « Dupliquer »). */
-export async function createEntry(request, user, typeId, { from } = {}) {
+export async function createEntry(request, user, typeId, { from, modele } = {}) {
   const type = getContentType(typeId)
   if (!can(user, 'content.create')) throw new Response('Permission refusée.', { status: 403 })
   const now = Date.now()
-  const base = from ? { ...(from.draft ?? from.data), slug: '' } : emptyContent(type)
+  // modele : contenu de départ tout prêt (ex. la page d'accueil du modèle « Horizon bleu »).
+  const base = from ? { ...(from.draft ?? from.data), slug: '' } : modele ? { ...emptyContent(type), ...structuredClone(modele) } : emptyContent(type)
   if (from) base.title = `${base.title || 'Sans titre'} (copie)`
   const entry = {
     id: crypto.randomUUID(), type: type.id, status: from ? 'draft' : NOUVEAU, title: base.title ?? '', slug: null,

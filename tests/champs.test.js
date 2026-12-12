@@ -60,7 +60,7 @@ describe('blocs de page', () => {
       { type: 'image', image: IMG, caption: 'Orton', size: 'nimporte' },
     ]), { blockTypes: getBlockType })
     expect(value).toHaveLength(2)
-    expect(value[0]).toEqual({ id: 'abcd1234', type: 'titre', text: 'Adopter', level: '3' })
+    expect(value[0]).toEqual({ id: 'abcd1234', type: 'titre', surtitre: '', text: 'Adopter', level: '3' })
     expect(value[1].size).toBe('large') // valeur invalide → première option
     expect(value[1].id).toMatch(/^[a-z0-9]{4,12}$/) // identifiant créé
   })
@@ -115,7 +115,7 @@ describe('menus', () => {
   it('nettoie les liens et ignore les lignes vides', () => {
     const { value, errors } = cleanMenus(JSON.stringify({
       principal: [{ label: 'Adopter', url: '/adopter' }, { label: '', url: '' }, { label: 'Facebook', url: 'facebook.com/apcs' }],
-      pied: [{ label: 'Sans lien', url: '' }],
+      legal: [{ label: 'Sans lien', url: '' }],
     }))
     expect(value.principal).toEqual([{ label: 'Adopter', url: '/adopter' }, { label: 'Facebook', url: 'https://facebook.com/apcs' }])
     expect(errors).toHaveLength(1)
